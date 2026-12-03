@@ -13,12 +13,13 @@ b9/                         ← the skill (zipped by package.sh)
   reference/reading-rules.md← how the sheet is interpreted
   reference/source.json     ← database link (placeholder in git; real link only in the zip)
   assets/dashboard_template.xlsx
-package.sh                  ← self-test + builds dist/b9.zip  (./package.sh "<sheet link>")
+package.sh                  ← self-test + builds dist/b9.zip (no link, committed)
+                              and dist/private/b9-with-link.zip (./package.sh "<sheet link>", git-ignored)
 tests/run_tests.sh          ← self-test, plus a real-data test if tests/private/sheet.xlsx exists
 TEAM-GUIDE.md               ← for users
 ```
 
-`dist/` and `tests/private/` are git-ignored because **this repository is public**. Don't commit the sheet link, real site data or built zips.
+**This repository is public.** Only `dist/b9.zip` (built with no sheet link) is committed; everything else in `dist/` and `tests/private/` is git-ignored. Don't commit the sheet link or real site data.
 
 ## Decisions agreed with the owner (03-Dec-2026)
 
@@ -74,4 +75,4 @@ Other choices made during the build (the owner can reverse these):
 
 - **Manpower tab:** once it's added, extend `parse_tab`/`run` to read it and fill column O (and UOM/Qty if provided). Ask the owner for its columns.
 - Test `/b9 refresh` on claude.ai with the final sheet link and sharing settings, and confirm which data route works there.
-- Rebuild the zip with the users' sheet link: `./package.sh "<link>"`, then upload `dist/b9.zip`.
+- Rebuild with the users' sheet link: `./package.sh "<link>"`. Then either upload `dist/private/b9-with-link.zip`, or upload `dist/b9.zip` and paste the link on the first refresh.

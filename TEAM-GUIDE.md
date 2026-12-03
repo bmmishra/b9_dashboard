@@ -4,12 +4,14 @@
 
 1. Open **claude.ai** → click your name (bottom-left) → **Settings** → **Capabilities**.
 2. Turn **ON** "Code execution and file creation". It's needed to create the Excel.
-3. Under **Skills**, click **Upload skill** and choose `b9.zip`.
+3. Under **Skills**, click **Upload skill** and choose `b9.zip` (download it from the GitHub repo: `dist/b9.zip` → **Download raw file**).
 4. Make sure the **b9** skill is switched **ON**.
 5. Choose **one** of these so Claude can read the B9 sheet:
    - **Easiest:** in the Google Sheet, click **Share → General access → "Anyone with the link" → Viewer**. Then, in **Settings → Capabilities → Code execution**, allow network access to `docs.google.com` and `googleusercontent.com`.
    - **Keeps the sheet private:** **Settings → Connectors → Google Drive** → **Connect**, using a Google account that can open the sheet.
    - If neither is done, Claude will ask you to download the sheet as Excel and attach it. That works too, just with one extra step.
+
+The first time you type `/b9 refresh`, Claude may ask for the link of the B9 Google Sheet. Paste it.
 
 ## Daily use: one command
 
