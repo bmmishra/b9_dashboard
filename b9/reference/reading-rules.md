@@ -71,9 +71,9 @@ Other tabs (for example a future MANPOWER tab) are skipped and listed in the Ref
 | In progress | Not completed, latest planned date still ahead |
 | No date / no update | Items with no planned date, or with dates but no update written |
 | Finished on time | Of completed items that have both a Target End and an Actual End: % where Actual End ≤ Target End |
-| Grid cell | % completed for that floor and workstream; ⚠ n = overdue items in it |
+| Timeline | Grey box = Target Start → Target End; ◆ = Target End; bar = Target Start (or Revised 1) → Actual End (completed) or latest revised date (others); red dashed = still open from the due date to today |
 
-All figures follow the filters at the top.
+All figures, the timeline and the table follow every filter at the top.
 
 ## Status words
 

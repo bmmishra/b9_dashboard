@@ -12,7 +12,7 @@
   --late:#dc3c3d; --late-ink:#b42324; --none:#a3a9b2; --none-ink:#5f6670;
   --seq-0:#eef4fc; --seq-1:#cce3fd; --seq-2:#9dc8f7; --seq-3:#519ced; --seq-4:#2370cd; --seq-5:#1757ac;
   --si-0:#191919; --si-1:#191919; --si-2:#191919; --si-3:#191919; --si-4:#ffffff; --si-5:#ffffff;
-  --focus:#257de0; --shadow:0 1px 2px rgba(0,0,0,.05);
+  --focus:#257de0; --shadow:0 1px 2px rgba(0,0,0,.05); --today:#6a4ce2;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -22,7 +22,7 @@
     --late:#eb6263; --late-ink:#ff8a8a; --none:#6b7079; --none-ink:#a9aeb6;
     --seq-0:#1e2530; --seq-1:#0e3d7e; --seq-2:#1757ac; --seq-3:#2370cd; --seq-4:#6aabf1; --seq-5:#9dc8f7;
     --si-0:#efefef; --si-1:#efefef; --si-2:#efefef; --si-3:#ffffff; --si-4:#0b0b0b; --si-5:#0b0b0b;
-    --shadow:none;
+    --shadow:none; --today:#9887ef;
   }
 }
 :root[data-theme="dark"]{
@@ -32,7 +32,7 @@
   --late:#eb6263; --late-ink:#ff8a8a; --none:#6b7079; --none-ink:#a9aeb6;
   --seq-0:#1e2530; --seq-1:#0e3d7e; --seq-2:#1757ac; --seq-3:#2370cd; --seq-4:#6aabf1; --seq-5:#9dc8f7;
     --si-0:#efefef; --si-1:#efefef; --si-2:#efefef; --si-3:#ffffff; --si-4:#0b0b0b; --si-5:#0b0b0b;
-  --shadow:none;
+  --shadow:none; --today:#9887ef;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -58,37 +58,44 @@ button:hover{border-color:var(--ink-3)}
 .kpi .v{font-size:28px;font-weight:650;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
 .kpi .d{font-size:12px;color:var(--ink-3)}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px}
-@media (max-width:860px){.grid2{grid-template-columns:1fr}}
-.legend{display:flex;flex-wrap:wrap;gap:12px;font-size:12px;color:var(--ink-2);margin:-4px 0 10px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--ink-2);margin:0 0 12px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
-.bars{display:flex;flex-direction:column;gap:8px}
-.bar-row{display:grid;grid-template-columns:120px 1fr 56px;align-items:center;gap:10px;cursor:pointer;border-radius:6px;padding:2px 4px}
-.bar-row:hover{background:var(--surface-2)}
-.bar-row.sel{background:var(--surface-2);outline:1px solid var(--line)}
-.bar-label{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.bar-track{display:flex;gap:2px;height:14px}
-.seg{height:100%;min-width:2px}
-.seg:first-child{border-radius:4px 0 0 4px}.seg:last-child{border-radius:0 4px 4px 0}.seg:only-child{border-radius:4px}
-.bar-val{font-size:12px;color:var(--ink-2);text-align:right;font-variant-numeric:tabular-nums}
-.matrix-wrap{overflow-x:auto}
-table.matrix{border-collapse:separate;border-spacing:3px;width:100%;min-width:640px}
-.matrix th{font-size:12px;font-weight:600;color:var(--ink-2);text-align:center;padding:4px}
-.matrix th.rowh{text-align:left;white-space:nowrap}
-.matrix td{height:46px;border-radius:6px;text-align:center;font-size:12px;cursor:pointer;position:relative;font-variant-numeric:tabular-nums}
-.matrix td.empty{background:transparent;border:1px dashed var(--line);color:var(--ink-3);cursor:default}
-.matrix td .pct{font-weight:650;font-size:13px}
-.matrix td .late{display:block;font-size:11px}
-.matrix td.sel{outline:2px solid var(--ink)}
-.scale{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);margin-top:8px}
-.scale i{display:inline-block;width:22px;height:10px;border-radius:2px}
-.list{margin:0;padding:0;list-style:none}
-.scroll{max-height:420px;overflow:auto;padding-right:4px}
-.list li{padding:8px 0;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:space-between;align-items:baseline}
-.list li:first-child{border-top:0}
-.list .what{font-size:13px}
-.list .meta{font-size:12px;color:var(--ink-2)}
-.badge{font-size:12px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lg-bar{display:inline-block;width:22px;height:8px;border-radius:4px}
+.lg-plan{display:inline-block;width:22px;height:14px;border-radius:4px;border:1.5px solid var(--ink-3);background:var(--surface-2)}
+.lg-open{display:inline-block;width:22px;height:0;border-top:2px dashed var(--late)}
+.lg-dia{display:inline-block;width:9px;height:9px;background:var(--ink);transform:rotate(45deg)}
+.lg-today{display:inline-block;width:2px;height:14px;background:var(--today)}
+.g-ctrl{display:flex;gap:8px;align-items:center}
+.g-ctrl label{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
+.g-wrap{overflow:auto;max-height:680px;border:1px solid var(--line);border-radius:8px;position:relative}
+.g-grid{min-width:860px;position:relative;--lab:260px}
+@media (max-width:700px){.g-grid{--lab:150px;min-width:640px}.filters{position:static}}
+.g-row{display:grid;grid-template-columns:var(--lab) 1fr;min-height:30px;border-bottom:1px solid var(--line)}
+.g-row:hover .g-lab,.g-row:hover .g-track{background:var(--surface-2)}
+.g-lab{position:sticky;left:0;z-index:2;background:var(--surface);padding:5px 10px;font-size:12px;border-right:1px solid var(--line);overflow:hidden}
+.g-lab .t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.g-lab .m{color:var(--ink-3);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.g-track{position:relative}
+.g-head{position:sticky;top:0;z-index:4;background:var(--surface-2);border-bottom:1px solid var(--line)}
+.g-head .g-lab{background:var(--surface-2);font-weight:600;color:var(--ink-2);display:flex;align-items:flex-end}
+.g-axis{position:relative;height:40px}
+.g-mon{position:absolute;top:4px;font-size:11px;font-weight:600;color:var(--ink-2);padding-left:4px;white-space:nowrap}
+.g-wk{position:absolute;bottom:4px;font-size:10px;color:var(--ink-3);transform:translateX(-50%);white-space:nowrap}
+.g-vl{position:absolute;top:0;bottom:0;width:1px;background:var(--line)}
+.g-vl.mon{background:var(--ink-3);opacity:.35}
+.g-today{position:absolute;top:0;bottom:0;width:2px;background:var(--today);z-index:1;pointer-events:none}
+.g-today-lab{position:absolute;top:0;transform:translateX(-50%);font-size:10px;font-weight:700;color:#fff;background:var(--today);padding:1px 5px;border-radius:3px;z-index:5;white-space:nowrap}
+.g-grp{background:var(--surface-2)}
+.g-grp .g-lab{background:var(--surface-2);font-weight:650;font-size:12px;color:var(--ink)}
+.g-grp.l1 .g-lab{font-size:13px}
+.g-grp.l2 .g-lab{padding-left:20px}
+.g-plan{position:absolute;top:5px;height:20px;border:1.5px solid var(--ink-3);border-radius:4px;background:var(--surface-2);opacity:.9}
+.g-bar{position:absolute;top:11px;height:8px;border-radius:4px;min-width:3px;cursor:default}
+.g-open{position:absolute;top:14px;height:0;border-top:2px dashed var(--late)}
+.g-dia{position:absolute;top:10px;width:9px;height:9px;background:var(--ink);transform:translateX(-50%) rotate(45deg)}
+.g-dot{position:absolute;top:10px;width:10px;height:10px;border-radius:50%;transform:translateX(-50%);border:2px solid var(--surface)}
+.g-nodate{position:absolute;left:8px;top:7px;font-size:11px;color:var(--ink-3)}
+.g-hit{position:absolute;inset:0;z-index:1}
 .pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--surface-2)}
 .t-wrap{overflow:auto;max-height:640px;border:1px solid var(--line);border-radius:8px}
 table.items{border-collapse:collapse;width:100%;min-width:1100px;font-size:13px}
@@ -100,7 +107,7 @@ table.items{border-collapse:collapse;width:100%;min-width:1100px;font-size:13px}
 .items tr:hover td{background:var(--surface-2)}
 .muted{color:var(--ink-3)}
 .row-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-#tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);display:none;z-index:20;max-width:280px}
+#tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);display:none;z-index:20;max-width:300px;line-height:1.5}
 #tip b{display:block;margin-bottom:4px}
 .section{margin-bottom:16px}
 .foot{font-size:12px;color:var(--ink-3);margin-top:24px}
@@ -128,20 +135,23 @@ table.items{border-collapse:collapse;width:100%;min-width:1100px;font-size:13px}
 
   <div class="kpis" id="kpis"></div>
 
-  <div class="grid2">
-    <div class="card"><h2>Progress by floor</h2><div class="legend" id="lg1"></div><div class="bars" id="by-floor"></div></div>
-    <div class="card"><h2>Progress by workstream</h2><div class="legend" id="lg2"></div><div class="bars" id="by-ws"></div></div>
-  </div>
-
   <div class="card section">
-    <h2>Floor × workstream: % completed (⚠ = overdue items)</h2>
-    <div class="matrix-wrap"><table class="matrix" id="matrix"></table></div>
-    <div class="scale" id="scale"></div>
-  </div>
-
-  <div class="grid2">
-    <div class="card"><h2>Most overdue</h2><ul class="list" id="overdue"></ul></div>
-    <div class="card"><h2 id="changes-h">Changes since last dashboard</h2><ul class="list scroll" id="changes"></ul></div>
+    <div class="row-actions">
+      <h2 style="margin:0">Timeline <span class="muted" id="g-count"></span></h2>
+      <div class="g-ctrl">
+        <label>Group by<select id="g-group"><option value="floor">Floor → Workstream</option><option value="ws">Workstream → Floor</option></select></label>
+      </div>
+    </div>
+    <div class="legend g-legend">
+      <span><i class="lg-plan"></i>Planned (target start → target end)</span>
+      <span><i class="lg-bar" style="background:var(--done)"></i>Completed (start → actual end)</span>
+      <span><i class="lg-bar" style="background:var(--prog)"></i>In progress (start → latest revised date)</span>
+      <span><i class="lg-bar" style="background:var(--late)"></i>Overdue (start → latest revised date)</span>
+      <span><i class="lg-open"></i>Still open after due date</span>
+      <span><i class="lg-dia"></i>Target end</span>
+      <span><i class="lg-today"></i>Today</span>
+    </div>
+    <div class="g-wrap" id="gantt"></div>
   </div>
 
   <div class="card section">
@@ -149,8 +159,6 @@ table.items{border-collapse:collapse;width:100%;min-width:1100px;font-size:13px}
       <button id="csv" type="button">Download filtered list (CSV)</button></div>
     <div class="t-wrap"><table class="items" id="items"></table></div>
   </div>
-
-  <div class="card section"><h2>Please check in the database sheet</h2><ul class="list" id="checks"></ul></div>
 
   <div class="foot" id="foot"></div>
 </div>
@@ -169,7 +177,6 @@ const STATES = [
 const stateOf = s => (s==='No update'||s==='Not started'||s==='No date') ? 'No date' : s;
 const S = Object.fromEntries(STATES.map(s=>[s.k,s]));
 const items = D.items.map(it => Object.assign({}, it, {g: stateOf(it.state)}));
-const real = items.filter(i => i.g !== 'Note');
 const $ = id => document.getElementById(id);
 const el = (tag, attrs, ...kids) => { const e=document.createElement(tag); if(attrs) for(const [k,v] of Object.entries(attrs)){ if(k==='style') e.style.cssText=v; else if(k.startsWith('on')) e.addEventListener(k.slice(2),v); else if(v!==null&&v!==undefined) e.setAttribute(k,v);} kids.flat().forEach(k=>{ if(k===null||k===undefined) return; e.append(k.nodeType?k:document.createTextNode(String(k)));}); return e; };
 const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -203,10 +210,6 @@ function showTip(e, html){ tip.innerHTML=html; tip.style.display='block'; const 
 const hideTip=()=>{tip.style.display='none';};
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-// ---------- legend ----------
-function legend(node){ node.innerHTML=''; STATES.forEach(s=>node.append(el('span',null,el('i',{class:'dot',style:`background:var(${s.c})`}),s.label))); }
-legend($('lg1')); legend($('lg2'));
-
 // ---------- KPIs ----------
 function kpis(list){
   const n=list.length, c=n=>list.filter(i=>i.g===n).length;
@@ -216,7 +219,7 @@ function kpis(list){
   const lateDays=list.filter(i=>i.g==='Overdue'&&i.days_late!=null).map(i=>i.days_late);
   const avgLate=lateDays.length?Math.round(lateDays.reduce((a,b)=>a+b,0)/lateDays.length):0;
   const tiles=[
-    {k:'Total items', v:n, d:`${floors.length} floors · ${D.workstreams.length} workstreams`},
+    {k:'Total items', v:n, d:(()=>{const f=new Set(list.map(i=>i.floor)).size, w=new Set(list.map(i=>i.ws)).size; return `${f} floor${f===1?'':'s'} · ${w} workstream${w===1?'':'s'}`;})()},
     {k:'Completed', v:`${pct(done,n)}%`, d:`${done} of ${n} items`, s:'Completed', c:'--done'},
     {k:'Overdue', v:late, d:`${pct(late,n)}% of items · avg ${avgLate} days late`, s:'Overdue', c:'--late'},
     {k:'In progress', v:prog, d:'not done, still within date', s:'On track', c:'--prog'},
@@ -234,73 +237,91 @@ function kpis(list){
   });
 }
 
-// ---------- stacked bars ----------
-function bars(node, keys, field, list){
-  node.innerHTML='';
-  const max=Math.max(1,...keys.map(k=>list.filter(i=>i[field]===k).length));
-  keys.forEach(k=>{
-    const sub=list.filter(i=>i[field]===k); if(!sub.length) return;
-    const track=el('div',{class:'bar-track',style:`width:${Math.max(4,100*sub.length/max)}%`});
-    STATES.forEach(s=>{ const n=sub.filter(i=>i.g===s.k).length; if(!n) return;
-      const seg=el('div',{class:'seg',style:`flex:${n};background:var(${s.c})`});
-      seg.onmousemove=e=>showTip(e,`<b>${esc(k)}</b>${esc(s.label)}: ${n} of ${sub.length} (${pct(n,sub.length)}%)`);
-      seg.onmouseleave=hideTip; track.append(seg); });
-    const done=sub.filter(i=>i.g==='Completed').length;
-    const row=el('div',{class:'bar-row'+(F[field==='floor'?'floor':'ws']===k?' sel':''),role:'button',tabindex:'0',title:`Filter: ${k}`},
-      el('div',{class:'bar-label'},k), el('div',null,track), el('div',{class:'bar-val'},`${pct(done,sub.length)}% · ${sub.length}`));
-    const f=field==='floor'?'floor':'ws';
-    row.onclick=()=>setFilter(f,k); row.onkeydown=e=>{if(e.key==='Enter'){setFilter(f,k);}};
-    node.append(row);
-  });
-  if(!node.children.length) node.append(el('div',{class:'muted'},'No items for these filters.'));
+// ---------- Gantt timeline ----------
+const DAY=86400000;
+const toT = d => d ? Date.parse(d+'T00:00:00Z') : null;
+const TODAY = toT(D.today);
+function finishOf(i){ return i.g==='Completed' ? (i.actual||i.due||i.end) : (i.due||i.end); }
+function ganttGroups(list){
+  const by=$('g-group').value;
+  const k1=by==='floor'?'floor':'ws', k2=by==='floor'?'ws':'floor';
+  const o1=by==='floor'?floors:D.workstreams, o2=by==='floor'?D.workstreams:floors;
+  const out=[];
+  o1.forEach(a=>{ const A=list.filter(i=>i[k1]===a); if(!A.length) return;
+    const g={name:a,n:A.length,done:A.filter(i=>i.g==='Completed').length,late:A.filter(i=>i.g==='Overdue').length,subs:[]};
+    o2.forEach(b=>{ const B=A.filter(i=>i[k2]===b); if(B.length) g.subs.push({name:b,items:B}); });
+    out.push(g); });
+  return out;
 }
-
-// ---------- matrix ----------
-const seqStep = p => p>=100?5:p>=80?4:p>=60?3:p>=40?2:p>=20?1:0;
-function matrix(list){
-  const t=$('matrix'); t.innerHTML='';
-  const head=el('tr',null,el('th',{class:'rowh'},'Floor'),...D.workstreams.map(w=>el('th',null,w)));
-  t.append(el('thead',null,head));
-  const body=el('tbody');
-  floors.forEach(f=>{
-    const tr=el('tr',null,el('th',{class:'rowh'},f));
-    D.workstreams.forEach(w=>{
-      const sub=list.filter(i=>i.floor===f&&i.ws===w);
-      if(!sub.length){ tr.append(el('td',{class:'empty'},'–')); return; }
-      const done=sub.filter(i=>i.g==='Completed').length, late=sub.filter(i=>i.g==='Overdue').length, p=pct(done,sub.length);
-      const td=el('td',{class:(F.floor===f&&F.ws===w)?'sel':'',style:`background:var(--seq-${seqStep(p)});color:var(--si-${seqStep(p)})`,tabindex:'0',role:'button'},
-        el('span',{class:'pct'},`${p}%`),
-        late?el('span',{class:'late',style:'font-weight:700'},`⚠ ${late} overdue`):el('span',{class:'late',style:'opacity:.75'},`${done}/${sub.length}`));
-      td.onmousemove=e=>showTip(e,`<b>${esc(f)} · ${esc(w)}</b>${sub.length} items · ${done} completed · ${late} overdue · ${sub.length-done-late} other`);
-      td.onmouseleave=hideTip;
-      const pick=()=>{ const same=F.floor===f&&F.ws===w; F.floor=same?'':f; F.ws=same?'':w; $('f-floor').value=F.floor; $('f-ws').value=F.ws; render(); };
-      td.onclick=pick; td.onkeydown=e=>{if(e.key==='Enter')pick();};
-      tr.append(td);
+function gantt(list){
+  const box=$('gantt'); box.innerHTML='';
+  const rows=list.filter(i=>i.g!=='Note');
+  $('g-count').textContent=`(${rows.length} items)`;
+  if(!rows.length){ box.append(el('div',{class:'muted',style:'padding:16px'},'No items for these filters.')); return; }
+  // date range of the filtered items (+ today)
+  const ts=[TODAY];
+  rows.forEach(i=>['start','end','rev1','rev2','actual','due'].forEach(k=>{ if(i[k]) ts.push(toT(i[k])); }));
+  let lo=Math.min(...ts), hi=Math.max(...ts);
+  lo-=4*DAY; hi+=4*DAY;
+  const span=hi-lo;
+  const X = t => (100*(t-lo)/span).toFixed(3)+'%';
+  const W = (a,b) => (100*Math.max(b-a,0)/span).toFixed(3)+'%';
+  const grid=el('div',{class:'g-grid'});
+  // axis: months + weeks (Mondays)
+  const axis=el('div',{class:'g-axis'});
+  const lines=[];
+  const d0=new Date(lo); let m=new Date(Date.UTC(d0.getUTCFullYear(),d0.getUTCMonth(),1));
+  while(m.getTime()<=hi){ const t=m.getTime(); if(t>=lo){ lines.push({t,mon:1}); }
+    const nxt=Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,1);
+    if(t>=lo ? (hi-t)/span>0.06 : (nxt-lo)/span>0.15)  // skip a partial first month label that would collide
+      axis.append(el('div',{class:'g-mon',style:`left:${X(Math.max(t,lo))}`},`${MON[m.getUTCMonth()]} ${m.getUTCFullYear()}`));
+    m=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,1)); }
+  const weekStep = span/DAY>200 ? 14 : 7;
+  let w=new Date(lo); w.setUTCDate(w.getUTCDate()+((8-w.getUTCDay())%7));
+  for(let t=w.getTime(); t<=hi; t+=weekStep*DAY){ lines.push({t}); axis.append(el('div',{class:'g-wk',style:`left:${X(t)}`},String(new Date(t).getUTCDate()))); }
+  const tf=(TODAY-lo)/span; axis.append(el('div',{class:'g-today-lab',style:`left:${X(TODAY)};transform:translateX(${tf>0.88?'-100%':tf<0.12?'0':'-50%'})`},'Today '+fmtD(D.today)));
+  grid.append(el('div',{class:'g-row g-head'},el('div',{class:'g-lab'},'Item'),axis));
+  const vlines = () => lines.map(l=>el('div',{class:'g-vl'+(l.mon?' mon':''),style:`left:${X(l.t)}`}));
+  const groups=ganttGroups(rows);
+  groups.forEach(g=>{
+    grid.append(el('div',{class:'g-row g-grp l1'},el('div',{class:'g-lab'},`${g.name} · ${pct(g.done,g.n)}% done${g.late?` · ${g.late} overdue`:''}`),el('div',{class:'g-track'},...vlines())));
+    g.subs.forEach(sg=>{
+      grid.append(el('div',{class:'g-row g-grp l2'},el('div',{class:'g-lab'},`${sg.name} (${sg.items.length})`),el('div',{class:'g-track'},...vlines())));
+      sg.items.forEach(i=>grid.append(ganttRow(i,X,W,vlines)));
     });
-    body.append(tr);
   });
-  t.append(body);
-  const sc=$('scale'); sc.innerHTML=''; sc.append('0%'); [0,1,2,3,4,5].forEach(i=>sc.append(el('i',{style:`background:var(--seq-${i})`}))); sc.append('100% completed · click a cell to filter');
+  grid.append(el('div',{class:'g-today',style:`left:calc(var(--lab) + (100% - var(--lab)) * ${(TODAY-lo)/span})`}));
+  box.append(grid);
 }
-
-// ---------- lists ----------
-function overdueList(list){
-  const u=$('overdue'); u.innerHTML='';
-  const top=list.filter(i=>i.g==='Overdue').sort((a,b)=>(b.days_late||0)-(a.days_late||0)).slice(0,10);
-  if(!top.length){ u.append(el('li',null,el('span',{class:'muted'},'Nothing overdue for these filters.'))); return; }
-  top.forEach(i=>u.append(el('li',null,
-    el('div',null,el('div',{class:'what'},i.sub),el('div',{class:'meta'},`${i.floor} · ${i.ws} · was due ${fmtD(i.due)}`)),
-    el('span',{class:'badge',style:'color:var(--late-ink)'},`! ${i.days_late} days`))));
+function ganttRow(i,X,W,vlines){
+  const s=S[i.g];
+  const tr=el('div',{class:'g-track'},...vlines());
+  const st=toT(i.start), en=toT(i.end), fin=toT(finishOf(i)), due=toT(i.due), act=toT(i.actual);
+  let any=false;
+  if(st&&en&&en>=st){ tr.append(el('div',{class:'g-plan',style:`left:${X(st)};width:${W(st,en+DAY)}`})); any=true; }
+  const from = st || toT(i.rev1) || en;
+  if(from && fin){
+    const a=Math.min(from,fin), b=Math.max(from,fin);
+    tr.append(el('div',{class:'g-bar',style:`left:${X(a)};width:${W(a,b+DAY)};background:var(${s.c})`})); any=true;
+  } else if(fin){
+    tr.append(el('div',{class:'g-dot',style:`left:${X(fin)};background:var(${s.c})`})); any=true;
+  }
+  if(i.g==='Overdue' && due && due<TODAY){ tr.append(el('div',{class:'g-open',style:`left:${X(due+DAY)};width:${W(due+DAY,TODAY)}`})); }
+  if(en){ tr.append(el('div',{class:'g-dia',style:`left:${X(en+DAY/2)}`})); any=true; }
+  if(!any) tr.append(el('span',{class:'g-nodate'},'No dates in sheet'));
+  const hit=el('div',{class:'g-hit'});
+  const html=`<b>${esc(i.sub)}</b>${esc(i.floor)} · ${esc(i.ws)}<br>Status: <b style="display:inline">${esc(s.label)}</b>`+
+    (i.start?`<br>Target start: ${fmtD(i.start)}`:'')+(i.end?`<br>Target end: ${fmtD(i.end)}`:'')+
+    (i.rev1?`<br>Revised 1: ${fmtD(i.rev1)}`:'')+(i.rev2?`<br>Revised 2: ${fmtD(i.rev2)}`:'')+
+    (i.actual?`<br>Actual end: ${fmtD(i.actual)}`:'')+(i.days_late?`<br><b style="display:inline">${i.days_late} days late</b>`:'');
+  hit.onmousemove=e=>showTip(e,html); hit.onmouseleave=hideTip;
+  tr.append(hit);
+  const lab=el('div',{class:'g-lab',title:`${i.sub} — ${i.floor} · ${i.ws}`},
+    el('span',{class:'t'},el('i',{class:'dot',style:`background:var(${s.c});margin-right:6px`}),i.sub),
+    el('span',{class:'m'},`${s.label}${i.days_late?` · ${i.days_late}d late`:''}${i.actual?` · done ${fmtD(i.actual)}`:(i.g==='Completed'?' · date not given':(i.due?` · due ${fmtD(i.due)}`:''))}`));
+  return el('div',{class:'g-row'},lab,tr);
 }
-function staticLists(){
-  const c=$('changes'); c.innerHTML='';
-  if(D.changes===null){ c.append(el('li',null,el('span',{class:'muted'},'Attach the previous dashboard with /b9 refresh to see what changed.'))); }
-  else if(!D.changes.length){ c.append(el('li',null,el('span',{class:'muted'},'No changes since the previous dashboard.'))); }
-  else D.changes.slice(0,40).forEach(t=>{ const [kind,...rest]=t.split(': '); c.append(el('li',null,el('div',{class:'what'},rest.join(': ')),el('span',{class:'badge'},kind))); });
-  const k=$('checks'); k.innerHTML='';
-  if(!D.checks.length) k.append(el('li',null,el('span',{class:'muted'},'Nothing to check.')));
-  D.checks.forEach(p=>k.append(el('li',null,el('div',{class:'what'},p.msg),el('span',{class:'meta'},`${p.tab}${p.row?' · row '+p.row:''}`))));
-}
+$('g-group').onchange=()=>render();
 
 // ---------- table ----------
 const COLS=[
@@ -351,15 +372,11 @@ function render(){
   const list=items.filter(i=>match(i));
   const realList=list.filter(i=>i.g!=='Note');
   kpis(realList);
-  bars($('by-floor'), floors, 'floor', real.filter(i=>match(i,'floor')));
-  bars($('by-ws'), D.workstreams, 'ws', real.filter(i=>match(i,'ws')));
-  matrix(real.filter(i=>(!F.state||i.g===F.state)&&(!F.q||(i.floor+' '+i.ws+' '+i.sub+' '+i.status).toLowerCase().includes(F.q))));
-  overdueList(realList);
+  gantt(realList);
   table(list);
   const act=[F.floor,F.ws,F.state&&S[F.state].label,F.q&&`“${F.q}”`].filter(Boolean);
   $('active-note').textContent=act.length?`Showing: ${act.join(' · ')}`:'Showing everything';
 }
-staticLists();
 render();
 })();
 </script>
