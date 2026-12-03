@@ -1,0 +1,59 @@
+# B9 Dashboard: Guide for the Team
+
+## One-time setup (5 minutes, done once on the team's Claude account)
+
+1. Open **claude.ai** → click your name (bottom-left) → **Settings** → **Capabilities**.
+2. Turn **ON** "Code execution and file creation". It's needed to create the Excel.
+3. Under **Skills**, click **Upload skill** and choose `b9.zip`.
+4. Make sure the **b9** skill is switched **ON**.
+5. Choose **one** of these so Claude can read the B9 sheet:
+   - **Easiest:** in the Google Sheet, click **Share → General access → "Anyone with the link" → Viewer**. Then, in **Settings → Capabilities → Code execution**, allow network access to `docs.google.com` and `googleusercontent.com`.
+   - **Keeps the sheet private:** **Settings → Connectors → Google Drive** → **Connect**, using a Google account that can open the sheet.
+   - If neither is done, Claude will ask you to download the sheet as Excel and attach it. That works too, just with one extra step.
+
+## Daily use: one command
+
+Type: **`/b9 refresh`**
+
+You get:
+- the **B9 Dashboard** Excel to download (the company format, every time)
+- a short summary in chat: totals per floor, the most overdue items, what changed since the last dashboard, and anything in the sheet that looks wrong
+
+Tips:
+- **Want to see what changed since last time?** Attach the previous dashboard Excel in the same message as `/b9 refresh`.
+- **Using a new sheet (e.g. a new month)?** Type `/b9 refresh` followed by the new link.
+- You can ask normal questions, for example:
+  - "What is overdue on the second floor?"
+  - "Which HVAC items are still open?"
+  - "Why is Stone, FF Guest Toilet wall overdue?"
+
+## What's in the Excel
+
+| Sheet | What it shows |
+|---|---|
+| **Dash Board** | For every floor (Basement, Ground, Stilt, First, Second, Third, Terrace, then Common / Others) and every workstream (Civil, HVAC, Electrical, Plumber, Stone, POP, Water proofing): each item with Target Start, Total days, Target End, Revised dt 1 (first revision), Revised dt 2 (latest revision), Actual End and Status |
+| **Refresh Log** | When it was refreshed, totals per floor, what changed, and **points to check in the database sheet** |
+
+Status words:
+- **Completed on …**: done.
+- **OVERDUE – was due …**: not done, and the latest planned date has passed.
+- **In progress – due …**: not done, still within the planned date.
+- **No update in sheet**: the item has dates, but nobody has written an update.
+- **Not in schedule**: the sheet has no work for that workstream on that floor.
+
+UOM, quantity and manpower columns are blank for now. They'll be filled once a manpower tab is added to the sheet.
+
+## For the person who updates the database sheet
+
+The dashboard is only as good as the sheet. Please:
+
+1. **Write dates day first**: `06/10/2026` or `06.10.2026` for 6 October.
+2. **When work is done, write the date with it**: `Completed on 14/09/2026`. If you only write "Completed", the dashboard uses the date of that week's column.
+3. **Planned dates you don't want counted as done**: write "to be completed by 28/10" or "28/10 completion". These count as planned dates, not completions.
+4. **Keep floor names at the start**: `GF GUEST TOILET`, `FIRST FLOOR`, `Basement`, and so on. Rooms without a floor name (like "MAID'S TOILET" in the Stone tab) go to "Common / Others".
+5. **Add new weekly columns before the "Remarks" column**, with the review date in the heading (for example `03/11`).
+6. **Don't rename the tabs.** The words CIVIL, HVAC, ELECTRICAL, PLUMBER, STONE, POP and WATERPROOFING tell Claude which workstream a tab is.
+
+If the dashboard shows something under **"Please check in the database sheet"**, fix it in the sheet and run `/b9 refresh` again.
+
+Claude never changes the database sheet. It only reads it.

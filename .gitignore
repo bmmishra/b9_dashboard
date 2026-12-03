@@ -1,0 +1,5 @@
+# Built zip may contain the database link; sample/real outputs stay local
+dist/
+__pycache__/
+*.pyc
+tests/private/

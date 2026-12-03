@@ -1,0 +1,871 @@
+#!/usr/bin/env python3
+"""
+B9 Dashboard builder.
+
+Reads the site work-schedule (the "database" Google Sheet: one tab per workstream)
+and writes the B9 Dashboard Excel in the fixed company format
+(assets/dashboard_template.xlsx).
+
+Input (pick one):
+  --fetch URL        download the Google Sheet as Excel (sheet must be viewable by link)
+  --xlsx FILE        an Excel download of the sheet (File > Download > .xlsx)
+  --input FILE.json  {"title": "...", "url": "...", "tabs": {"CIVIL": [[cell, ...], ...], ...}}
+                     cells exactly as shown in Google Sheets (formatted text)
+
+Other options:
+  --output FILE.xlsx     where to write the dashboard (required unless --self-test)
+  --previous FILE.xlsx   an earlier B9 dashboard, to list what changed
+  --today YYYY-MM-DD     date used for "Overdue" (default: today)
+  --self-test            build from a built-in sample and check the result
+
+Only this script may create the dashboard, so the format never changes.
+"""
+import argparse
+import datetime as dt
+import json
+import os
+import re
+import sys
+import tempfile
+import urllib.request
+
+try:
+    import openpyxl
+    from openpyxl.styles import Alignment, Font
+except ImportError:  # pragma: no cover
+    sys.stdout.write("SETUP PROBLEM: the openpyxl package is missing. Run: pip install openpyxl\n")
+    sys.exit(2)
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TEMPLATE = os.path.join(HERE, "..", "assets", "dashboard_template.xlsx")
+
+HEADERS = [
+    "Floor Name", "Workstream", "Substream", "Target Start date",
+    "Total days for work completion", "Target End Date", "Revised  dt 1", "Revised  dt 2",
+    "Actual End dt", "UOM", "Planned Qty", "Consumed Qty", "Balance Qty",
+    "Status / Activity", "Total ManPower by Workstream",
+]
+DASH_SHEET = "Dash Board"
+LOG_SHEET = "Refresh Log"
+DATE_FMT = "dd-mmm-yy"          # unambiguous on screen (01-Oct-26)
+
+FLOORS = ["Basement", "Ground floor", "Stilt floor", "First floor",
+          "Second floor", "Third floor", "Terrace"]
+OTHERS = "Common / Others"
+
+# Workstream order on the dashboard ("Base work" removed on request).
+WORKSTREAMS = ["Civil", "HVAC", "Electrical", "Plumber", "Stone", "POP", "Water proofing"]
+TAB_TO_WS = [  # (pattern in tab name, workstream)
+    (r"CIVIL", "Civil"), (r"HVAC", "HVAC"), (r"ELECT", "Electrical"),
+    (r"PLUMB", "Plumber"), (r"STONE", "Stone"), (r"POP|FRAMING", "POP"),
+    (r"WATER", "Water proofing"),
+]
+
+FLOOR_PREFIX = [  # matched at the start of a label, upper-cased
+    ("Basement", r"(?:BASEMENT|BSMT|LOWER\s+GROUND)"),
+    ("Ground floor", r"(?:GROUND|G\.?\s?F\.?)"),
+    ("Stilt floor", r"(?:STILT)"),
+    ("First floor", r"(?:FIRST|1ST|F\.?\s?F\.?)"),
+    ("Second floor", r"(?:SECOND|2ND|S\.?\s?F\.?)"),
+    ("Third floor", r"(?:THIRD|3RD|T\.?\s?F\.?)"),
+    ("Terrace", r"(?:TERRACE|ROOF)"),
+]
+
+MONTHS = {m: i for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"], 1)}
+PLACEHOLDERS = {"", "-", "--", "---", "----", "na", "n/a", "nil", "none", "nan", "."}
+
+
+# ----------------------------------------------------------------------------
+# Reading helpers
+# ----------------------------------------------------------------------------
+def clean(v):
+    if v is None:
+        return ""
+    if isinstance(v, float) and v.is_integer():
+        v = int(v)
+    return re.sub(r"[ \t]+", " ", str(v)).strip()
+
+
+def is_blank(text):
+    return clean(text).lower() in PLACEHOLDERS
+
+
+def floor_of(label):
+    """Return (floor, rest) if label starts with a floor name, else (None, label)."""
+    up = clean(label).upper()
+    for floor, pat in FLOOR_PREFIX:
+        m = re.match(r"^" + pat + r"(?![A-Z])", up)
+        if m:
+            rest = up[m.end():].strip(" .-:")
+            return floor, rest
+    return None, up
+
+
+def pure_floor(label):
+    """'GROUND FLOOR', 'GF', 'Basement', 'Third floor' -> floor name; rooms -> None."""
+    floor, rest = floor_of(label)
+    if floor and rest in ("", "FLOOR", "FLR", "FLOOR AREA"):
+        return floor
+    return None
+
+
+DATE_NUM = re.compile(r"(?<![\dA-Za-z])(\d{1,2})([./-])(\d{1,2})(?:\2(\d{4}|\d{2}))?(?!\d)")
+DATE_MON1 = re.compile(r"\b([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4}|\d{2})\b")
+DATE_MON2 = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]{3})[a-z]*\.?,?[\s-]*(\d{4}|\d{2})?\b")
+
+
+def make_date(d, m, y, ctx):
+    try:
+        return dt.date(y, m, d)
+    except ValueError:
+        if ctx is not None:
+            ctx.append("not a real date")
+        return None
+
+
+def find_dates(text, ref_year, problems=None):
+    """All dates in a text, read DAY first (as the site team writes them)."""
+    text = clean(text)
+    if not text:
+        return []
+    text = re.sub(r"(\d{1,2})([./-])(\d{1,2})(20\d\d)", r"\1\2\3\2\4", text)  # 12/102026
+    found = []
+    for m in DATE_MON1.finditer(text):
+        mon = MONTHS.get(m.group(1).lower())
+        if mon:
+            y = int(m.group(3)); y = y + 2000 if y < 100 else y
+            d = make_date(int(m.group(2)), mon, y, problems)
+            if d:
+                found.append((m.start(), d))
+    if not found:
+        for m in DATE_MON2.finditer(text):
+            mon = MONTHS.get(m.group(2).lower())
+            if mon:
+                y = m.group(3)
+                y = (int(y) + 2000 if int(y) < 100 else int(y)) if y else ref_year
+                d = make_date(int(m.group(1)), mon, y, problems)
+                if d:
+                    found.append((m.start(), d))
+    for m in DATE_NUM.finditer(text):
+        day, mon, yr = int(m.group(1)), int(m.group(3)), m.group(4)
+        if not (1 <= mon <= 12 and 1 <= day <= 31):
+            continue
+        y = (int(yr) + 2000 if int(yr) < 100 else int(yr)) if yr else ref_year
+        d = make_date(day, mon, y, problems)
+        if d:
+            found.append((m.start(), d))
+    found.sort(key=lambda x: x[0])
+    return [d for _, d in found]
+
+
+def is_completion(text):
+    t = clean(text).lower()
+    if not t:
+        return False
+    if any(w in t for w in ("to be", "after", "post ", "will", "awaited", "pending",
+                            "completion", "not complet", "till")):
+        return False
+    return bool(re.search(r"\b(complet\w*|compelt\w*|complt\w*|done)\b", t))
+
+
+# ----------------------------------------------------------------------------
+# Loading the database
+# ----------------------------------------------------------------------------
+def _date_order_us(number_format):
+    """True if an Excel number format shows month before day (e.g. mm/dd/yyyy)."""
+    f = re.sub(r'"[^"]*"|\\.', "", number_format.lower())
+    if "mmm" in f:
+        return None  # month written as a name: unambiguous
+    mi, di = f.find("m"), f.find("d")
+    if mi == -1 or di == -1:
+        return None
+    return mi < di
+
+
+def cell_display_text(cell):
+    """Rebuild what the user SEES in Google Sheets for a cell."""
+    v = cell.value
+    if isinstance(v, (dt.datetime, dt.date)):
+        us = _date_order_us(cell.number_format or "")
+        if us is None:
+            return v.strftime("%b %d, %Y")              # e.g. Aug 26, 2026
+        if us:
+            return "%02d/%02d/%d" % (v.month, v.day, v.year)  # as displayed (US order)
+        return "%02d/%02d/%d" % (v.day, v.month, v.year)
+    return clean(v)
+
+
+def load_xlsx(path):
+    wb = openpyxl.load_workbook(path, data_only=True)
+    tabs = {}
+    for ws in wb.worksheets:
+        rows = []
+        for row in ws.iter_rows():
+            rows.append([cell_display_text(c) for c in row])
+        while rows and not any(rows[-1]):
+            rows.pop()
+        tabs[ws.title] = rows
+    title = wb.properties.title or os.path.splitext(os.path.basename(path))[0]
+    return {"title": title, "tabs": tabs}
+
+
+def fetch_sheet(url):
+    m = re.search(r"/d/([a-zA-Z0-9_-]{20,})", url) or re.match(r"^([a-zA-Z0-9_-]{20,})$", url.strip())
+    if not m:
+        raise RuntimeError("That does not look like a Google Sheet link.")
+    sid = m.group(1)
+    export = "https://docs.google.com/spreadsheets/d/%s/export?format=xlsx" % sid
+    req = urllib.request.Request(export, headers={"User-Agent": "b9-dashboard"})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        data = r.read()
+        ctype = r.headers.get("Content-Type", "")
+    if not data.startswith(b"PK") or "html" in ctype:
+        raise RuntimeError("Google did not send the file. The sheet is probably not shared "
+                           "as 'Anyone with the link can view'.")
+    fd, tmp = tempfile.mkstemp(suffix=".xlsx")
+    with os.fdopen(fd, "wb") as f:
+        f.write(data)
+    src = load_xlsx(tmp)
+    os.unlink(tmp)
+    src["url"] = url
+    return src
+
+
+# ----------------------------------------------------------------------------
+# Parsing one workstream tab
+# ----------------------------------------------------------------------------
+def workstream_of(tab):
+    up = tab.upper()
+    for pat, ws in TAB_TO_WS:
+        if re.search(pat, up):
+            return ws
+    return None
+
+
+def parse_tab(tab_name, rows, workstream, problems):
+    """Return a list of item dicts for one tab."""
+    width = max((len(r) for r in rows), default=0)
+    rows = [list(r) + [""] * (width - len(r)) for r in rows]
+    # header row: first row with a 'start' column
+    hdr_i = None
+    for i, r in enumerate(rows[:15]):
+        if any("start" in clean(c).lower() for c in r):
+            hdr_i = i
+            break
+    if hdr_i is None:
+        problems.append((tab_name, None, "Could not find the 'Start Date' heading, so this tab was skipped."))
+        return []
+    hdr = [clean(c) for c in rows[hdr_i]]
+    low = [h.lower() for h in hdr]
+    start_c = next(i for i, h in enumerate(low) if "start" in h)
+    end_c = next((i for i, h in enumerate(low) if i > start_c and ("end" in h or "finish" in h)), None)
+    remark_c = next((i for i, h in enumerate(low) if "remark" in h), None)
+    skip_c = {i for i, h in enumerate(low) if "rec" in h and "date" in h}  # e.g. Stone Rec.Date
+    sno_c = {i for i, h in enumerate(low[:start_c]) if re.match(r"^(s\.?\s?no|sr\.?\s?no|sl\.?\s?no|#)", h)}
+    label_cs = [i for i in range(start_c) if i not in sno_c]
+    after_end = (end_c if end_c is not None else start_c) + 1
+    review_cs = [i for i in range(after_end, remark_c if remark_c is not None else width) if i not in skip_c]
+    extra_cs = list(range(remark_c + 1, width)) if remark_c is not None else []
+
+    # Year used when a date is written without one: the most common year in the tab
+    years = []
+    for r in rows:
+        for c in r:
+            for m in re.finditer(r"(?:[./-])(20\d\d)\b", clean(c)):
+                years.append(int(m.group(1)))
+    ref_year = max(set(years), key=years.count) if years else dt.date.today().year
+
+    def hdr_date(c):
+        ds = find_dates(hdr[c], ref_year)
+        return ds[0] if ds else None
+
+    review_info = [(c, hdr[c] or "col %d" % (c + 1), hdr_date(c)) for c in review_cs]
+
+    # Does this tab have a floor/area column filled on every row (like CIVIL)?
+    multi = len(label_cs) >= 2
+    explicit = False
+    if multi:
+        data_rows = [r for r in rows[hdr_i + 1:] if any(clean(r[c]) for c in label_cs[1:])]
+        has_floor_sections = any(
+            pure_floor(clean(r[label_cs[0]])) and not any(clean(x) for x in r[label_cs[0] + 1:])
+            for r in rows[hdr_i + 1:])
+        explicit = bool(data_rows) and not has_floor_sections and \
+            all(clean(r[label_cs[0]]) for r in data_rows)
+
+    cur_floor = pure_floor(hdr[label_cs[0]]) if label_cs and hdr[label_cs[0]] else None
+    room, room_floor = None, None
+    items = []
+
+    for ri in range(hdr_i + 1, len(rows)):
+        r = rows[ri]
+        sheet_row = ri + 1
+        labels = [clean(r[c]) for c in label_cs]
+        data_cols = [start_c] + ([end_c] if end_c is not None else []) + review_cs + \
+                    ([remark_c] if remark_c is not None else []) + extra_cs
+        has_data = any(not is_blank(r[c]) for c in data_cols)
+        nonempty = [l for l in labels if l]
+
+        if not nonempty and not has_data:
+            room, room_floor = None, None          # blank row ends a room block
+            continue
+        if not nonempty:
+            continue
+
+        # Long note written across the row (e.g. merged cell) -> site note
+        if len(nonempty) == 1 and len(nonempty[0]) > 45 and not has_data:
+            items.append(dict(tab=tab_name, row=sheet_row, workstream=workstream, floor=None,
+                              area="Site note", item=nonempty[0][:250], note=True))
+            continue
+
+        # Section heading row (one label, nothing else)
+        if len(nonempty) == 1 and not has_data:
+            pf = pure_floor(nonempty[0])
+            if pf:
+                cur_floor, room, room_floor = pf, None, None
+            else:
+                fl, _ = floor_of(nonempty[0])
+                room = nonempty[0]
+                room_floor = fl if fl else cur_floor
+            continue
+
+        # ---- an item row ----
+        if multi:
+            first = labels[0]
+            item = " ".join(l for l in labels[1:] if l)
+            if first:
+                pf = pure_floor(first)
+                if pf:
+                    floor, area = pf, None
+                    cur_floor, room, room_floor = pf, None, None
+                elif explicit:
+                    floor, area = None, first          # e.g. Staircase / Lift -> Others
+                    fl, _ = floor_of(first)
+                    if fl:
+                        floor, area = fl, first
+                else:
+                    fl, _ = floor_of(first)
+                    room, room_floor = first, (fl if fl else cur_floor)
+                    floor, area = room_floor, room
+            else:
+                floor = room_floor if room else cur_floor
+                area = room
+        else:
+            item = labels[0]
+            floor = room_floor if room else cur_floor
+            area = room
+
+        items.append(dict(
+            tab=tab_name, row=sheet_row, workstream=workstream, floor=floor, area=area,
+            item=item or "Whole floor", note=False,
+            start=clean(r[start_c]), end=clean(r[end_c]) if end_c is not None else "",
+            reviews=[(label, hd, clean(r[c])) for c, label, hd in review_info],
+            remarks=" | ".join(x for x in ([clean(r[remark_c])] if remark_c is not None else []) +
+                               [clean(r[c]) for c in extra_cs] if not is_blank(x)),
+            ref_year=ref_year,
+        ))
+    return items
+
+
+# ----------------------------------------------------------------------------
+# Working out dates and status for one item
+# ----------------------------------------------------------------------------
+def fmt(d):
+    return d.strftime("%d-%b-%y") if d else ""
+
+
+def evaluate(it, today, problems):
+    where = "%s row %d (%s)" % (it["tab"].strip(), it["row"], it["item"][:40])
+    if it.get("note"):
+        it.update(start_d=None, end_d=None, days=None, rev1=None, rev2=None, actual=None,
+                  state="Note", status="Site note: " + it["item"])
+        return it
+    ry = it["ref_year"]
+
+    def one_date(text, what):
+        if is_blank(text):
+            return None, None
+        bad = []
+        ds = find_dates(text, ry, bad)
+        if ds:
+            return ds[0], None
+        if bad:
+            problems.append((it["tab"], it["row"], "%s: '%s' is not a real date (%s)." % (where, text, what)))
+        return None, text  # text such as 'wip'
+
+    start_d, start_txt = one_date(it["start"], "start date")
+    end_d, end_txt = one_date(it["end"], "end date")
+    days = None
+    if start_d and end_d:
+        days = (end_d - start_d).days
+        if days < 0:
+            problems.append((it["tab"], it["row"],
+                             "%s: end date %s is before start date %s - please check." % (where, fmt(end_d), fmt(start_d))))
+            days = None
+
+    # entries in time order: text in start/end columns, then each weekly review column
+    entries = []
+    for label, txt in (("Start", start_txt), ("End", end_txt)):
+        if txt and not is_blank(txt):
+            entries.append((label, None, txt))
+    for label, hd, txt in it["reviews"]:
+        if not is_blank(txt):
+            entries.append((label, hd, txt))
+
+    revisions, first_done, done_cell_date = [], None, None
+    for label, hd, txt in entries:
+        bad = []
+        ds = find_dates(txt, hd.year if hd else ry, bad)
+        if bad:
+            problems.append((it["tab"], it["row"], "%s: '%s' contains a date that does not exist." % (where, txt)))
+        if is_completion(txt):
+            if first_done is None:
+                first_done = (label, hd, txt)
+                done_cell_date = ds[-1] if ds else hd
+        elif ds:
+            d = ds[-1]  # for a range like 15/10 - 21/10 the planned finish is the last date
+            if not revisions or revisions[-1] != d:
+                revisions.append(d)
+
+    remarks = it["remarks"]
+    last = entries[-1] if entries else None
+    completed = bool(last and is_completion(last[2]))
+    actual = done_cell_date if completed else None
+    if not completed and remarks and is_completion(remarks.split("|")[0]):
+        completed = True
+        rd = find_dates(remarks.split("|")[0], ry)
+        actual = rd[-1] if rd else done_cell_date
+    if completed and not actual:
+        problems.append((it["tab"], it["row"], "%s: marked completed but no completion date found." % where))
+
+    revs = [d for d in revisions if d != end_d]
+    rev1 = revs[0] if revs else None
+    rev2 = revs[-1] if len(revs) > 1 and revs[-1] != rev1 else None
+    due = rev2 or rev1 or end_d
+
+    if completed:
+        state = "Completed"
+        line1 = "Completed" + (" on " + fmt(actual) if actual else " (date not given)")
+    elif due and due < today and not entries and not remarks:
+        state = "No update"
+        line1 = "No update in sheet - target end %s has passed" % fmt(due)
+    elif due and due < today:
+        state = "Overdue"
+        line1 = "OVERDUE - was due " + fmt(due)
+    elif due:
+        state = "On track"
+        line1 = "In progress - due " + fmt(due)
+    elif entries:
+        state = "No date"
+        line1 = "In progress - no target date"
+    else:
+        state = "Not started"
+        line1 = "No update yet"
+    lines = [line1]
+    if last and not completed:
+        lines.append("Latest (%s): %s" % (last[1].strftime("%d-%b") if last[1] else last[0], last[2]))
+    if first_done and not completed:
+        lines.append("Earlier marked '%s' (%s)" % (first_done[2], first_done[1].strftime("%d-%b") if first_done[1] else first_done[0]))
+    if remarks:
+        lines.append("Remarks: " + remarks)
+
+    it.update(start_d=start_d, end_d=end_d, days=days, rev1=rev1, rev2=rev2, actual=actual,
+              state=state, status="\n".join(lines), due=due)
+    return it
+
+
+# ----------------------------------------------------------------------------
+# Building the workbook
+# ----------------------------------------------------------------------------
+def substream_name(it):
+    if it.get("note"):
+        return "Site note"
+    if it["area"]:
+        area = it["area"]
+        return "%s - %s" % (area, it["item"]) if it["item"] and it["item"] != "Whole floor" else area
+    return it["item"]
+
+
+def build_rows(items):
+    """Ordered dashboard rows: floor blocks, then Common / Others."""
+    rows = []
+    for floor in FLOORS + [OTHERS]:
+        first_floor_row = True
+        for ws in WORKSTREAMS:
+            group = [it for it in items if it["workstream"] == ws and
+                     ((it["floor"] == floor) if floor != OTHERS else (it["floor"] is None))]
+            if floor == OTHERS and not group:
+                continue
+            if not group:
+                group = [None]
+            for k, it in enumerate(group):
+                rows.append(dict(floor=floor if first_floor_row else "",
+                                 ws=ws if k == 0 else "", it=it,
+                                 key=(floor, ws, substream_name(it) if it else "")))
+                first_floor_row = False
+    return rows
+
+
+def write_workbook(src, items, rows, problems, changes, out_path, today):
+    wb = openpyxl.load_workbook(TEMPLATE)
+    ws = wb.worksheets[0]
+    ws.title = DASH_SHEET
+    for name in wb.sheetnames[1:]:
+        del wb[name]
+    # keep header row 1, take body style from row 2 of the template
+    body_font = Font(name="Calibri", size=10)
+    for r in range(ws.max_row, 1, -1):
+        ws.delete_rows(r)
+    for c, h in enumerate(HEADERS, 1):
+        if clean(ws.cell(1, c).value) != clean(h):
+            raise RuntimeError("Template header changed at column %d" % c)
+
+    for i, row in enumerate(rows, start=2):
+        it = row["it"]
+        vals = [row["floor"], row["ws"], substream_name(it) if it else ""]
+        for c, v in enumerate(vals, 1):
+            ws.cell(i, c, v or None)
+        if it is None:
+            ws.cell(i, 14, "Not in schedule")
+        else:
+            if it.get("start_d"):
+                ws.cell(i, 4, it["start_d"]).number_format = DATE_FMT
+            if it.get("days") is not None:
+                ws.cell(i, 5, it["days"])
+                ws.cell(i, 6, "=D%d+E%d" % (i, i)).number_format = DATE_FMT
+            elif it.get("end_d"):
+                ws.cell(i, 6, it["end_d"]).number_format = DATE_FMT
+            if it.get("rev1"):
+                ws.cell(i, 7, it["rev1"]).number_format = DATE_FMT
+            if it.get("rev2"):
+                ws.cell(i, 8, it["rev2"]).number_format = DATE_FMT
+            if it.get("actual"):
+                ws.cell(i, 9, it["actual"]).number_format = DATE_FMT
+            ws.cell(i, 14, it["status"])
+        for c in range(1, 16):
+            cell = ws.cell(i, c)
+            cell.font = body_font
+            cell.alignment = Alignment(vertical="top", wrap_text=(c in (3, 14)))
+    ws.column_dimensions["C"].width = 30
+    ws.column_dimensions["N"].width = 45
+    for col in "DFGHI":
+        ws.column_dimensions[col].width = max(ws.column_dimensions[col].width or 0, 11)
+
+    # ---- Refresh Log ----
+    lg = wb.create_sheet(LOG_SHEET)
+    bold = Font(name="Calibri", size=10, bold=True)
+    norm = Font(name="Calibri", size=10)
+    r = 1
+
+    def put(*vals, b=False):
+        nonlocal r
+        for c, v in enumerate(vals, 1):
+            cell = lg.cell(r, c, v)
+            cell.font = bold if b else norm
+            cell.alignment = Alignment(vertical="top", wrap_text=True)
+        r += 1
+
+    put("B9 Dashboard - Refresh Log", b=True)
+    put("Refreshed on", dt.datetime.now().strftime("%d-%b-%Y %H:%M"))
+    put("Overdue checked against", today.strftime("%d-%b-%Y"))
+    put("Database", src.get("title", ""))
+    if src.get("url"):
+        put("Link", src["url"])
+    r += 1
+    put("Summary by floor", "Items", "Completed", "On track", "Overdue", "No date / no update", b=True)
+    for floor in FLOORS + [OTHERS]:
+        fi = [it for it in items if not it.get("note") and
+              ((it["floor"] == floor) if floor != OTHERS else it["floor"] is None)]
+        if not fi:
+            continue
+        put(floor, len(fi), sum(it["state"] == "Completed" for it in fi),
+            sum(it["state"] == "On track" for it in fi), sum(it["state"] == "Overdue" for it in fi),
+            sum(it["state"] in ("No date", "Not started", "No update") for it in fi))
+    r += 1
+    put("Tabs read", "Workstream", "Items", b=True)
+    for tab, ws_name, n in src.get("_tabs_read", []):
+        put(tab, ws_name or "(not a workstream - ignored)", n)
+    r += 1
+    put("What changed since the previous dashboard", b=True)
+    if changes is None:
+        put("(No previous dashboard was given, so changes are not listed.)")
+    elif not changes:
+        put("No changes.")
+    else:
+        for ch in changes:
+            put(ch)
+    r += 1
+    put("Please check in the database sheet", "Tab", "Row", "What to check", b=True)
+    if not problems:
+        put("Nothing to check.")
+    for tab, row, msg in problems:
+        put("", tab.strip(), row or "", msg)
+    lg.column_dimensions["A"].width = 34
+    lg.column_dimensions["B"].width = 18
+    lg.column_dimensions["C"].width = 12
+    lg.column_dimensions["D"].width = 70
+    wb.active = 0
+    wb.save(out_path)
+
+
+# ----------------------------------------------------------------------------
+# Changes vs previous dashboard
+# ----------------------------------------------------------------------------
+def read_previous(path):
+    wb = openpyxl.load_workbook(path, data_only=True)
+    if DASH_SHEET not in wb.sheetnames:
+        return None
+    ws = wb[DASH_SHEET]
+    out, floor, wsn = {}, "", ""
+    for row in ws.iter_rows(min_row=2, values_only=True):
+        floor = clean(row[0]) or floor
+        wsn = clean(row[1]) or wsn
+        sub = clean(row[2])
+        status = clean(row[13]).split("\n")[0] if row[13] else ""
+        rev2 = row[7] or row[6]
+        out[(floor, wsn, sub)] = (status, rev2.date() if isinstance(rev2, dt.datetime) else None)
+    return out
+
+
+def diff(prev, rows):
+    changes = []
+    now = {}
+    for row in rows:
+        it = row["it"]
+        if it is None:
+            continue
+        now[row["key"]] = it
+    for key, it in now.items():
+        label = "%s / %s / %s" % key
+        line1 = it["status"].split("\n")[0]
+        if key not in prev:
+            changes.append("NEW: %s - %s" % (label, line1))
+            continue
+        old_status, old_due = prev[key]
+        if it["state"] == "Completed" and not old_status.startswith("Completed"):
+            changes.append("COMPLETED: %s - %s" % (label, line1))
+        elif it["state"] == "Overdue" and not old_status.startswith("OVERDUE"):
+            changes.append("NOW OVERDUE: %s - %s" % (label, line1))
+        else:
+            due = it.get("rev2") or it.get("rev1")
+            if due and old_due and due != old_due:
+                changes.append("DATE REVISED: %s - %s to %s" % (label, fmt(old_due), fmt(due)))
+    for key in prev:
+        if key not in now and key[2]:
+            changes.append("NO LONGER IN SHEET: %s / %s / %s" % key)
+    return changes
+
+
+# ----------------------------------------------------------------------------
+# Output check
+# ----------------------------------------------------------------------------
+def check_output(path, n_rows):
+    errs = []
+    wb = openpyxl.load_workbook(path)
+    if wb.sheetnames != [DASH_SHEET, LOG_SHEET]:
+        errs.append("sheets are %s" % wb.sheetnames)
+    ws = wb[DASH_SHEET]
+    got = [clean(ws.cell(1, c).value) for c in range(1, 16)]
+    if got != [clean(h) for h in HEADERS]:
+        errs.append("header row differs from the company format")
+    if ws.max_row != n_rows + 1:
+        errs.append("expected %d rows, found %d" % (n_rows + 1, ws.max_row - 1))
+    seen_floors = [clean(ws.cell(r, 1).value) for r in range(2, ws.max_row + 1) if ws.cell(r, 1).value]
+    if seen_floors[:len(FLOORS)] != FLOORS:
+        errs.append("floor order is wrong: %s" % seen_floors)
+    for r in range(2, ws.max_row + 1):
+        for c in (4, 7, 8, 9):
+            v = ws.cell(r, c).value
+            if v is not None and not isinstance(v, (dt.date, dt.datetime)):
+                errs.append("row %d col %d is not a date" % (r, c))
+        f = ws.cell(r, 6).value
+        if isinstance(f, str) and f != "=D%d+E%d" % (r, r):
+            errs.append("row %d Target End formula is wrong" % r)
+        if not ws.cell(r, 14).value:
+            errs.append("row %d has no Status" % r)
+    return errs
+
+
+# ----------------------------------------------------------------------------
+# Main
+# ----------------------------------------------------------------------------
+def run(src, out_path, today, previous=None):
+    problems, items, tabs_read = [], [], []
+    for tab, rows in src["tabs"].items():
+        wsn = workstream_of(tab)
+        if not wsn:
+            tabs_read.append((tab, None, 0))
+            continue
+        its = parse_tab(tab, rows, wsn, problems)
+        tabs_read.append((tab, wsn, len(its)))
+        items.extend(its)
+    src["_tabs_read"] = tabs_read
+    for it in items:
+        evaluate(it, today, problems)
+    rows = build_rows(items)
+    changes = None
+    if previous:
+        prev = read_previous(previous)
+        changes = diff(prev, rows) if prev is not None else None
+    write_workbook(src, items, rows, problems, changes, out_path, today)
+    errs = check_output(out_path, len(rows))
+    return items, rows, problems, changes, tabs_read, errs
+
+
+def summary_text(src, items, problems, changes, tabs_read, out_path, errs):
+    real = [it for it in items if not it.get("note")]
+    lines = []
+    if errs:
+        lines.append("OUTPUT CHECK FAILED")
+        lines += ["  - " + e for e in errs]
+        return "\n".join(lines)
+    lines.append("OUTPUT CHECK PASSED")
+    lines.append("File: " + out_path)
+    lines.append("Database: " + src.get("title", ""))
+    lines.append("Items: %d | Completed: %d | On track: %d | Overdue: %d | No date / no update: %d" % (
+        len(real), sum(i["state"] == "Completed" for i in real), sum(i["state"] == "On track" for i in real),
+        sum(i["state"] == "Overdue" for i in real), sum(i["state"] in ("No date", "Not started", "No update") for i in real)))
+    lines.append("By floor (items / completed / overdue):")
+    for floor in FLOORS + [OTHERS]:
+        fi = [i for i in real if ((i["floor"] == floor) if floor != OTHERS else i["floor"] is None)]
+        if fi:
+            lines.append("  %s: %d / %d / %d" % (floor, len(fi), sum(i["state"] == "Completed" for i in fi),
+                                                sum(i["state"] == "Overdue" for i in fi)))
+    ignored = [t for t, w, _ in tabs_read if not w]
+    if ignored:
+        lines.append("Tabs not used (not a workstream): " + ", ".join(ignored))
+    overdue = sorted([i for i in real if i["state"] == "Overdue"], key=lambda i: i["due"])
+    if overdue:
+        lines.append("Most overdue:")
+        for i in overdue[:8]:
+            lines.append("  %s | %s | %s - was due %s" % (i["floor"] or OTHERS, i["workstream"], substream_name(i), fmt(i["due"])))
+    if changes is not None:
+        lines.append("Changes since previous dashboard: %d" % len(changes))
+        lines += ["  " + c for c in changes[:25]]
+        if len(changes) > 25:
+            lines.append("  ... see the Refresh Log sheet for all")
+    lines.append("Points to check in the database: %d" % len(problems))
+    for tab, row, msg in problems[:15]:
+        lines.append("  - " + msg)
+    if len(problems) > 15:
+        lines.append("  ... see the Refresh Log sheet for all")
+    return "\n".join(lines)
+
+
+def self_test_source():
+    return {"title": "Self-test schedule", "tabs": {
+        "CIVIL ": [
+            ["S.NO", "", "ITEMS", "START DATE", "FINISH DATE", "R1- 26.08.2026", "R2- 02.09.2026", "27/10/26", "REMARKS"],
+            ["1", "Basement", "Plaster", "Aug 26, 26", "Aug 31, 26", "25.09.2026", "Completed", "", ""],
+            ["2", "GF", "Brickwork", "Aug 27, 26", "Aug 30, 26", "17.09.2026", "", "", ""],
+            ["3", "Staircase", "Main stairs plaster", "", "", "", "", "WIP", ""],
+            ["4", "TF", "Plaster", "Aug 8, 26", "Aug 24, 26", "wip", "20.09.2026", "", "COMPLETED 26/10"],
+        ],
+        "HVAC": [
+            [], ["HVAC WORK SCHEDULE"],
+            ["", "", "Start Date", "End Date", "R1", "26/08 R2", "02/09", "REMARKS"],
+            ["Ground Floor", "Copper Piping", "07/23/2026", "07/30/2026", "27-07-2026", "", "Completed", ""],
+            ["", "Ducting", "08/03/2026", "08/10/2026", "08-08-2026", "31-08-2026", "15/10 - 21/10/2026", ""],
+        ],
+        "PLUMBER": [
+            ["", "", "Start Date", "End Date", "02/09", "Remarks"],
+            ["Ground Floor", "SOIL WASTE", "", "", "", "COMPLETED"],
+            ["Second Floor"],
+            ["GUEST TOILET", "PEX", "-", "-", "15-9-2026", ""],
+            ["SONS TOILET (FIRST FLOOR) - PEX LINE TESTING TO BE COMPLETED ON 28/10/26"],
+        ],
+        "STONE": [
+            ["", "Start Date", "End Date", "Stone Rec.Date", "R1 (2/9)", "R2 (9/9)", "REMARK"],
+            ["GF GUEST TOILET"],
+            ["FLOOR", "08/07/2026", "08/08/2026", "02/09/26", "-", "29/9 completed", ""],
+            [],
+            [" MAID'S TOILET"],
+            ["FLOOR", "", "", "", "AT LAST", "", ""],
+        ],
+        "POP": [
+            ["", "Start Date", "End Date", "02/09", "REMARK"],
+            ["SECOND FLOOR"],
+            ["MASTER ROOM", "29/10/2026", "06/10/2026", "COMPLETED", ""],
+        ],
+        "WATERPROOFING": [
+            ["GROUND FLOOR", "Start Date", "End Date", "09/09", "27/10"],
+            ["SIDE BALCONY", "19/09/26", "30/09/26", "", "COMPLETED"],
+            ["THIRD FLOOR"],
+            ["SPA TOILET", "", "", "AFTER 3/10", "27/10-5/11/26"],
+        ],
+        "MANPOWER": [["Date", "Count"]],
+    }}
+
+
+def self_test(out=None):
+    out = out or os.path.join(tempfile.gettempdir(), "_b9_selftest.xlsx")
+    today = dt.date(2026, 11, 1)
+    items, rows, problems, changes, tabs_read, errs = run(self_test_source(), out, today)
+    by = {(i["workstream"], i["floor"], substream_name(i)): i for i in items}
+    checks = [
+        (by[("Civil", "Basement", "Plaster")]["state"] == "Completed", "civil completed"),
+        (by[("Civil", "Basement", "Plaster")]["actual"] == dt.date(2026, 9, 2), "completion date from column header"),
+        (by[("Civil", "Basement", "Plaster")]["days"] == 5, "total days"),
+        (("Civil", None, "Staircase - Main stairs plaster") in by, "staircase goes to Others"),
+        (by[("Civil", "Third floor", "Plaster")]["actual"] == dt.date(2026, 10, 26), "completion from remarks"),
+        (by[("HVAC", "Ground floor", "Ducting")]["start_d"] == dt.date(2026, 3, 8), "US-shown date read day-first"),
+        (by[("HVAC", "Ground floor", "Ducting")]["rev2"] == dt.date(2026, 10, 21), "range end used as revised date"),
+        (by[("Plumber", "Second floor", "GUEST TOILET - PEX")]["rev1"] == dt.date(2026, 9, 15), "plumber room"),
+        (by[("Stone", "Ground floor", "GF GUEST TOILET - FLOOR")]["actual"] == dt.date(2026, 9, 29), "date inside 'completed' text"),
+        (("Stone", None, "MAID'S TOILET - FLOOR") in by, "room without floor goes to Others"),
+        (any("before start" in p[2] for p in problems), "end-before-start flagged"),
+        (by[("Water proofing", "Third floor", "SPA TOILET")]["rev2"] == dt.date(2026, 11, 5), "waterproofing third floor"),
+        (by[("Water proofing", "Ground floor", "SIDE BALCONY")]["state"] == "Completed", "header-row floor"),
+        (any(t == "MANPOWER" and w is None for t, w, _ in tabs_read), "unknown tab ignored"),
+        (not errs, "output check: %s" % errs),
+    ]
+    failed = [name for ok, name in checks if not ok]
+    if failed:
+        print("SELF-TEST FAILED: " + "; ".join(failed))
+        return 1
+    print("SELF-TEST PASSED (%d checks, %d dashboard rows)" % (len(checks), len(rows)))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Build the B9 Dashboard")
+    g = ap.add_mutually_exclusive_group()
+    g.add_argument("--fetch")
+    g.add_argument("--xlsx")
+    g.add_argument("--input")
+    g.add_argument("--self-test", action="store_true")
+    ap.add_argument("--output")
+    ap.add_argument("--previous")
+    ap.add_argument("--today")
+    ap.add_argument("--url", help="sheet link to show in the log")
+    ap.add_argument("--title", help="database name to show in the log")
+    a = ap.parse_args()
+    if a.self_test:
+        sys.exit(self_test(a.output))
+    if not a.output or not (a.fetch or a.xlsx or a.input):
+        print("Give one of --fetch / --xlsx / --input, and --output.")
+        sys.exit(2)
+    today = dt.date.fromisoformat(a.today) if a.today else dt.date.today()
+    try:
+        if a.fetch:
+            src = fetch_sheet(a.fetch)
+        elif a.xlsx:
+            src = load_xlsx(a.xlsx)
+        else:
+            with open(a.input, encoding="utf-8") as f:
+                src = json.load(f)
+            src["tabs"] = {k: [[clean(c) for c in row] for row in v] for k, v in src["tabs"].items()}
+    except Exception as e:  # plain message for the assistant
+        print("READ FAILED: %s" % e)
+        sys.exit(3)
+    if a.url:
+        src["url"] = a.url
+    if a.title:
+        src["title"] = a.title
+    items, rows, problems, changes, tabs_read, errs = run(src, a.output, today, a.previous)
+    print(summary_text(src, items, problems, changes, tabs_read, a.output, errs))
+    sys.exit(1 if errs else 0)
+
+
+if __name__ == "__main__":
+    main()

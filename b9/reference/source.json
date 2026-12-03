@@ -1,0 +1,4 @@
+{
+  "sheet_url": "PASTE-THE-GOOGLE-SHEET-LINK-HERE (package.sh fills this in)",
+  "note": "The B9 work-schedule Google Sheet used as the database. Set it when building the zip: ./package.sh \"<sheet link>\""
+}
