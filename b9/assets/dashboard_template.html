@@ -12,7 +12,7 @@
   --late:#dc3c3d; --late-ink:#b42324; --none:#a3a9b2; --none-ink:#5f6670;
   --seq-0:#eef4fc; --seq-1:#cce3fd; --seq-2:#9dc8f7; --seq-3:#519ced; --seq-4:#2370cd; --seq-5:#1757ac;
   --si-0:#191919; --si-1:#191919; --si-2:#191919; --si-3:#191919; --si-4:#ffffff; --si-5:#ffffff;
-  --focus:#257de0; --shadow:0 1px 2px rgba(0,0,0,.05); --today:#6a4ce2;
+  --focus:#257de0; --serious:#e2621f; --serious-ink:#a8460f; --warn:#d79300; --warn-ink:#8a5d00; --shadow:0 1px 2px rgba(0,0,0,.05); --today:#6a4ce2;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
@@ -22,7 +22,7 @@
     --late:#eb6263; --late-ink:#ff8a8a; --none:#6b7079; --none-ink:#a9aeb6;
     --seq-0:#1e2530; --seq-1:#0e3d7e; --seq-2:#1757ac; --seq-3:#2370cd; --seq-4:#6aabf1; --seq-5:#9dc8f7;
     --si-0:#efefef; --si-1:#efefef; --si-2:#efefef; --si-3:#ffffff; --si-4:#0b0b0b; --si-5:#0b0b0b;
-    --shadow:none; --today:#9887ef;
+    --shadow:none; --today:#9887ef; --serious:#f18a59; --serious-ink:#f8a77e; --warn:#fbb315; --warn-ink:#fcc650;
   }
 }
 :root[data-theme="dark"]{
@@ -32,7 +32,7 @@
   --late:#eb6263; --late-ink:#ff8a8a; --none:#6b7079; --none-ink:#a9aeb6;
   --seq-0:#1e2530; --seq-1:#0e3d7e; --seq-2:#1757ac; --seq-3:#2370cd; --seq-4:#6aabf1; --seq-5:#9dc8f7;
     --si-0:#efefef; --si-1:#efefef; --si-2:#efefef; --si-3:#ffffff; --si-4:#0b0b0b; --si-5:#0b0b0b;
-  --shadow:none; --today:#9887ef;
+  --shadow:none; --today:#9887ef; --serious:#f18a59; --serious-ink:#f8a77e; --warn:#fbb315; --warn-ink:#fcc650;
 }
 *{box-sizing:border-box}
 html,body{margin:0}
@@ -115,6 +115,14 @@ table.items{border-collapse:collapse;width:100%;min-width:1100px;font-size:13px}
 .row-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 #tip{position:fixed;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 16px rgba(0,0,0,.15);display:none;z-index:20;max-width:300px;line-height:1.5}
 #tip b{display:block;margin-bottom:4px}
+.chk{font-size:13px;color:var(--ink-2);display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.a-sum{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.prio{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:700;padding:3px 9px;border-radius:999px;white-space:nowrap;border:1px solid transparent}
+.prio .ic{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50%;color:#fff;font-size:11px;line-height:1}
+table.acts{min-width:860px}
+.acts td.iss{min-width:260px}
+.acts td.act{min-width:240px;font-weight:600}
+.acts td.where .m{display:block;color:var(--ink-3);font-size:12px}
 .section{margin-bottom:16px}
 .foot{font-size:12px;color:var(--ink-3);margin-top:24px}
 @media print{.filters{position:static}.t-wrap{max-height:none;overflow:visible}}
@@ -161,6 +169,16 @@ table.items{border-collapse:collapse;width:100%;min-width:1100px;font-size:13px}
     <div class="row-actions"><h2 style="margin:0">All items <span class="muted" id="count"></span></h2>
       <button id="csv" type="button">Download filtered list (CSV)</button></div>
     <div class="t-wrap"><table class="items" id="items"></table></div>
+  </div>
+
+  <div class="card section" id="actions-card">
+    <div class="row-actions">
+      <h2 style="margin:0">Action needed: <span id="a-floor"></span> <span class="muted" id="a-count"></span></h2>
+      <label class="chk"><input type="checkbox" id="a-all"> All floors</label>
+    </div>
+    <div class="a-sum" id="a-sum"></div>
+    <div class="t-wrap" style="max-height:none"><table class="items acts" id="actions"></table></div>
+    <div style="margin-top:10px"><button id="a-more" type="button"></button></div>
   </div>
 
   <div class="foot" id="foot"></div>
@@ -298,6 +316,36 @@ function floorTabs(list){
   $('g-count').textContent=`(${fl.length} items · ${pct(done,fl.length)}% completed · ${late} overdue)`;
 }
 
+// ---------- Action needed ----------
+const PRIO={Critical:{c:'--late',ink:'--late-ink',ic:'!'},High:{c:'--serious',ink:'--serious-ink',ic:'▲'},Medium:{c:'--warn',ink:'--warn-ink',ic:'●'},Low:{c:'--none',ink:'--none-ink',ic:'i'}};
+let showAllActs=false;
+function prioPill(p){ const q=PRIO[p]; return el('span',{class:'prio',style:`color:var(${q.ink});border-color:var(${q.c})`},el('span',{class:'ic',style:`background:var(${q.c})`},q.ic),p); }
+function actions(){
+  const all=$('a-all').checked;
+  const acts=(D.actions||[]).filter(a=>(all||a.floor===F.floor)&&(!F.ws||a.ws===F.ws)&&
+    (!F.q||(a.floor+' '+a.ws+' '+a.sub+' '+a.issue+' '+a.action).toLowerCase().includes(F.q)));
+  $('a-floor').textContent=all?'All floors':F.floor;
+  $('a-count').textContent=`(${acts.length})`;
+  const sum=$('a-sum'); sum.innerHTML='';
+  Object.keys(PRIO).forEach(p=>{ const n=acts.filter(a=>a.priority===p).length; if(n){ const pill=prioPill(p); pill.append(` ${n}`); sum.append(pill);} });
+  const t=$('actions'); t.innerHTML='';
+  t.append(el('thead',null,el('tr',null,...['Priority','Where','Issue','Action needed'].map(h=>el('th',{scope:'col',style:'cursor:default'},h)))));
+  const body=el('tbody');
+  const shown=showAllActs?acts:acts.slice(0,10);
+  if(!acts.length) body.append(el('tr',null,el('td',{colspan:'4',class:'muted'},'Nothing needs action here.')));
+  shown.forEach(a=>body.append(el('tr',null,
+    el('td',null,prioPill(a.priority),el('div',{class:'muted',style:'font-size:11px;margin-top:4px'},a.kind)),
+    el('td',{class:'where'},a.sub||'(whole tab)',el('span',{class:'m'},`${all?a.floor+' · ':''}${a.ws}`)),
+    el('td',{class:'iss'},a.issue),
+    el('td',{class:'act'},a.action))));
+  t.append(body);
+  const more=$('a-more');
+  more.style.display=acts.length>10?'':'none';
+  more.textContent=showAllActs?'Show top 10 only':`Show all ${acts.length}`;
+}
+$('a-all').onchange=()=>{showAllActs=false;actions();};
+$('a-more').onclick=()=>{showAllActs=!showAllActs;actions();};
+
 // ---------- table ----------
 const COLS=[
   {k:'floor',h:'Floor'},{k:'ws',h:'Workstream'},{k:'sub',h:'Substream'},
@@ -349,6 +397,7 @@ function render(){
   floorTabs(realList);
   gantt(realList);
   table(list);
+  actions();
   const act=[F.floor,F.ws,F.state&&S[F.state].label,F.q&&`“${F.q}”`].filter(Boolean);
   $('active-note').textContent=`Showing: ${act.join(' · ')}`;
 }

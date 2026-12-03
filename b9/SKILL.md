@@ -29,7 +29,7 @@ You can also answer questions like "what is overdue on the second floor?". If th
 
 **Outputs of every refresh:**
 1. **Excel** `B9_Dashboard_<DD-Mon-YYYY>.xlsx`: the company format.
-2. **HTML** `B9_Dashboard_<DD-Mon-YYYY>.html`: the same data, interactive. It shows **one floor at a time** (Basement first; floor tabs to switch): a **Gantt timeline** with Workstream and Substream columns and one bar row per substream (planned vs actual or latest revised dates, a today line, overdue items still open), a full item table, filters for floor, workstream, status and search (the timeline and table both follow them), and a CSV download. No KPI tiles. It's one self-contained file: it opens in any browser, works offline and can be shared on WhatsApp or email.
+2. **HTML** `B9_Dashboard_<DD-Mon-YYYY>.html`: the same data, interactive. It shows **one floor at a time** (Basement first; floor tabs to switch): a **Gantt timeline** with Workstream and Substream columns and one bar row per substream (planned vs actual or latest revised dates, a today line, overdue items still open), a full item table, and at the end **Action needed**: the most critical things to act on, ranked Critical → High → Medium → Low, for the selected floor or all floors. It has filters for floor, workstream, status and search (the timeline, table and actions follow them) and a CSV download. No KPI tiles. It's one self-contained file: it opens in any browser, works offline and can be shared on WhatsApp or email.
 
 The Excel always has 2 sheets:
 - **Dash Board**: the company format (`assets/dashboard_template.xlsx`).
@@ -94,9 +94,8 @@ Source: <sheet name>
 |---|---|---|---|
 | ... one line per floor, from the script output ... |
 
-⚠️ Most overdue
-- <floor> · <workstream> · <item>: was due <date>
-(up to 5)
+🚨 Action needed (from the script's "Action needed" lines; top 5)
+- [Critical] <floor> · <workstream> · <item>: <issue> → <action>
 
 🔄 Changes since last dashboard   ← only if --previous was used
 - ...

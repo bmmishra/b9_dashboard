@@ -472,8 +472,81 @@ def evaluate(it, today, problems):
         lines.append("Remarks: " + remarks)
 
     it.update(start_d=start_d, end_d=end_d, days=days, rev1=rev1, rev2=rev2, actual=actual,
-              state=state, status="\n".join(lines), due=due)
+              state=state, status="\n".join(lines), due=due, n_revs=len(revs),
+              latest_text=last[2] if last else "", remarks_text=remarks)
     return it
+
+
+# ----------------------------------------------------------------------------
+# Action needed: fixed rules, most critical first
+# ----------------------------------------------------------------------------
+BLOCKER_WORDS = ("awaited", "await", "pending", "dependency", "depend", "habitat", "dwg", "drawing",
+                 "confirmation", "clarity", "clear", "discussion", "shortage", "escalat", "tbd",
+                 "approval", "decision", "hold", "not available", "delay due")
+PRIORITY_ORDER = {"Critical": 0, "High": 1, "Medium": 2, "Low": 3}
+
+
+def _blocker(it):
+    for txt in (it.get("latest_text", ""), it.get("remarks_text", "")):
+        t = txt.lower()
+        if txt and any(w in t for w in BLOCKER_WORDS):
+            return " ".join(txt.split())
+    return ""
+
+
+def build_actions(items, problems, today):
+    """One action per item at most, plus sheet fixes. Sorted most critical first."""
+    acts = []
+    for it in items:
+        if it.get("note") or it["state"] == "Completed":
+            continue
+        floor = it["floor"] or OTHERS
+        base = dict(floor=floor, ws=it["workstream"], sub=substream_name(it), tab=it["tab"].strip(), row=it["row"])
+        late = (today - it["due"]).days if it.get("due") and it["state"] == "Overdue" else None
+        blocker = _blocker(it)
+        if it["state"] == "Overdue" and blocker:
+            acts.append(dict(base, priority="Critical", days=late, kind="Blocked and overdue",
+                             issue="%d days late (due %s). Blocked: \"%s\"" % (late, fmt(it["due"]), blocker[:120]),
+                             action="Clear the blocker with the responsible party and fix a new finish date."))
+        elif it["state"] == "Overdue" and late is not None and late > 30:
+            acts.append(dict(base, priority="Critical", days=late, kind="Long overdue",
+                             issue="%d days late (due %s)%s" % (late, fmt(it["due"]),
+                                   ", revised %d times" % it["n_revs"] if it.get("n_revs", 0) >= 3 else ""),
+                             action="Escalate: add manpower or resources and commit a firm finish date."))
+        elif it["state"] == "Overdue":
+            rev = it.get("n_revs", 0)
+            acts.append(dict(base, priority="High", days=late, kind="Overdue",
+                             issue="%d days late (due %s)%s" % (late, fmt(it["due"]),
+                                   ", revised %d times" % rev if rev >= 3 else ""),
+                             action="Push to finish; update the sheet with a realistic new date."))
+        elif it["state"] == "No update" and it.get("end_d"):
+            acts.append(dict(base, priority="High", days=(today - it["end_d"]).days, kind="No update",
+                             issue="Target end %s has passed and nothing is written in the sheet" % fmt(it["end_d"]),
+                             action="Get the status from site and record it in the sheet."))
+        elif it["state"] == "On track" and it.get("due") and (it["due"] - today).days <= 7:
+            d = (it["due"] - today).days
+            acts.append(dict(base, priority="Medium", days=-d, kind="Due soon",
+                             issue="Due in %d day%s (%s)" % (d, "" if d == 1 else "s", fmt(it["due"])),
+                             action="Check materials and manpower are ready to finish on time."))
+        elif it["state"] in ("No date", "Not started") and blocker:
+            acts.append(dict(base, priority="Medium", days=None, kind="Blocked, no date",
+                             issue="No target date. Waiting on: \"%s\"" % blocker[:120],
+                             action="Clear the dependency and set a target date."))
+        elif it["state"] in ("No date", "Not started"):
+            acts.append(dict(base, priority="Low", days=None, kind="No target date",
+                             issue="No target date in the sheet",
+                             action="Set a target start and end date."))
+    by_row = {(it["tab"].strip(), it["row"]): it for it in items}
+    for tab, row, msg in problems:
+        it = by_row.get((tab.strip(), row))
+        acts.append(dict(floor=(it["floor"] or OTHERS) if it else OTHERS,
+                         ws=it["workstream"] if it else (workstream_of(tab) or tab.strip()),
+                         sub=substream_name(it) if it else "", tab=tab.strip(), row=row,
+                         priority="Low", days=None, kind="Fix in sheet",
+                         issue=(lambda m: m[:1].upper() + m[1:])(msg.split(": ", 1)[-1]),
+                         action="Correct %s row %s in the database sheet." % (tab.strip(), row)))
+    acts.sort(key=lambda a: (PRIORITY_ORDER[a["priority"]], -(a["days"] if a["days"] is not None else -10**6)))
+    return acts
 
 
 # ----------------------------------------------------------------------------
@@ -597,6 +670,14 @@ def write_workbook(src, items, rows, problems, changes, out_path, today):
         for ch in changes:
             put(ch)
     r += 1
+    put("Action needed (most critical first)", "Priority", "Where", "Issue / action", b=True)
+    acts = src.get("_actions", [])
+    if not acts:
+        put("Nothing needs action.")
+    for a in acts:
+        put(a["kind"], a["priority"], "%s / %s / %s" % (a["floor"], a["ws"], a["sub"]),
+            "%s -> %s" % (a["issue"], a["action"]))
+    r += 1
     put("Please check in the database sheet", "Tab", "Row", "What to check", b=True)
     if not problems:
         put("Nothing to check.")
@@ -625,6 +706,7 @@ def write_html(src, items, problems, changes, today, path):
         "items": [],
         "changes": changes,
         "checks": [{"tab": t.strip(), "row": r, "msg": m} for t, r, m in problems],
+        "actions": src.get("_actions", []),
     }
     for it in items:
         due = it.get("due")
@@ -764,6 +846,8 @@ def run(src, out_path, today, previous=None, html_path=None):
     if previous:
         prev = read_previous(previous)
         changes = diff(prev, rows) if prev is not None else None
+    src["_actions"] = build_actions(items, problems, today)
+    _LAST_ACTIONS[:] = src["_actions"]
     write_workbook(src, items, rows, problems, changes, out_path, today)
     errs = check_output(out_path, len(rows))
     if html_path:
@@ -806,6 +890,12 @@ def summary_text(src, items, problems, changes, tabs_read, out_path, errs, html_
         lines += ["  " + c for c in changes[:25]]
         if len(changes) > 25:
             lines.append("  ... see the Refresh Log sheet for all")
+    acts = src.get("_actions", [])
+    counts = {p: sum(a["priority"] == p for a in acts) for p in PRIORITY_ORDER}
+    lines.append("Action needed: %d critical, %d high, %d medium, %d low" % (
+        counts["Critical"], counts["High"], counts["Medium"], counts["Low"]))
+    for a in acts[:8]:
+        lines.append("  [%s] %s / %s / %s - %s -> %s" % (a["priority"], a["floor"], a["ws"], a["sub"], a["issue"], a["action"]))
     lines.append("Points to check in the database: %d" % len(problems))
     for tab, row, msg in problems[:15]:
         lines.append("  - " + msg)
@@ -859,6 +949,13 @@ def self_test_source():
     }}
 
 
+def src_actions(items):
+    return _LAST_ACTIONS
+
+
+_LAST_ACTIONS = []
+
+
 def self_test(out=None):
     out = out or os.path.join(tempfile.gettempdir(), "_b9_selftest.xlsx")
     today = dt.date(2026, 11, 1)
@@ -880,6 +977,7 @@ def self_test(out=None):
         (by[("Water proofing", "Third floor", "SPA TOILET")]["rev2"] == dt.date(2026, 11, 5), "waterproofing third floor"),
         (by[("Water proofing", "Ground floor", "SIDE BALCONY")]["state"] == "Completed", "header-row floor"),
         (any(t == "MANPOWER" and w is None for t, w, _ in tabs_read), "unknown tab ignored"),
+        (any(a["kind"] == "Fix in sheet" for a in src_actions(items)), "actions include sheet fixes"),
         (not errs, "output check: %s" % errs),
     ]
     failed = [name for ok, name in checks if not ok]

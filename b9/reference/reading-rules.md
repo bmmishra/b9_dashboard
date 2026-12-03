@@ -70,6 +70,22 @@ Other tabs (for example a future MANPOWER tab) are skipped and listed in the Ref
   - Red dashed = still open from the due date to today. Purple line = today.
 - The timeline and the item table follow every filter (floor, workstream, status, search).
 
+## Action needed (fixed rules, one action per item, most critical first)
+
+| Priority | When | Suggested action |
+|---|---|---|
+| Critical | Overdue **and** the latest entry or remarks mention a blocker (awaited, pending, dependency, Habitat, drawing/DWG, confirmation, clarity, discussion, shortage, escalation, approval, hold…) | Clear the blocker and fix a new finish date |
+| Critical | Overdue by more than 30 days | Escalate: add manpower or resources and commit a firm finish date |
+| High | Overdue (30 days or less); "revised n times" is added when it has slipped 3+ times | Push to finish; update the sheet with a realistic date |
+| High | Has a target end that has passed, but nothing written in the sheet | Get the status from site and record it |
+| Medium | In progress and due within 7 days | Check materials and manpower are ready |
+| Medium | No target date but waiting on a blocker | Clear the dependency and set a target date |
+| Low | No target date | Set target start and end dates |
+| Low | Data problem in the sheet (see "Please check") | Correct that tab and row |
+
+Within each priority, the most days late come first. Completed items never appear.
+The same list appears in the HTML dashboard (bottom), the Excel Refresh Log, and the chat summary.
+
 ## Status words
 
 | Status line | Meaning |

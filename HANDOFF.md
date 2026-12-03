@@ -84,6 +84,16 @@ Other choices made during the build (the owner can reverse these):
 - **Themes:** light and dark both have their own colour steps, plus a theme toggle.
 - **Checked:** with Playwright in light, dark and at 390px phone width. Filters work, no console errors, no horizontal scroll.
 
+## Action needed (added 03-Dec-2026)
+
+`build_actions()` in the script ranks one action per open item using fixed rules (see `reference/reading-rules.md`):
+- **Critical:** overdue and blocked by a keyword match in the latest entry or remarks, or more than 30 days late.
+- **High:** overdue, or no update after the target end.
+- **Medium:** due within 7 days, or blocked with no date.
+- **Low:** no date, or a sheet fix.
+
+It feeds the HTML "Action needed" section (bottom; follows the floor, workstream and search filters, with an All-floors toggle and top 10 / show all), the Excel Refresh Log, and the chat summary. To tune it, edit `BLOCKER_WORDS` or the thresholds in `build_actions()`.
+
 ## Next steps / ideas
 
 - **Manpower tab:** once it's added, extend `parse_tab`/`run` to read it and fill column O (and UOM/Qty if provided). Ask the owner for its columns.

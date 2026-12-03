@@ -27,6 +27,12 @@ You get:
     - columns: Workstream, Substream, then the timeline bar for each substream
     - hover a bar to see all its dates
   - the full item list
+  - **Action needed** (at the end): the most critical things to act on, for the selected floor (tick "All floors" to see everything):
+    - 🔴 **Critical**: overdue and blocked (e.g. "DMX Wire Awaited", "Habitat confirmation"), or more than 30 days late
+    - 🟠 **High**: overdue, or past its target with no update in the sheet
+    - 🟡 **Medium**: due within 7 days, or waiting on something with no date
+    - ⚪ **Low**: no target date, or a mistake to fix in the sheet
+    - each row says what the issue is and what action to take; the top 10 show first, and "Show all" lists the rest
   - **filters**: floor, workstream, status and search. The timeline and the list both follow the filters. Click a column heading to sort. "Download filtered list (CSV)" saves what you see.
   - you can forward the .html file on WhatsApp or email; it opens on its own
 - a short summary in chat: totals per floor, the most overdue items, what changed since the last dashboard, and anything in the sheet that looks wrong
