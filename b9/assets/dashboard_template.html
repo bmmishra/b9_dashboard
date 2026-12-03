@@ -52,11 +52,6 @@ button:hover{border-color:var(--ink-3)}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .chip{display:inline-flex;align-items:center;gap:6px}
 .active-note{font-size:12px;color:var(--ink-2);margin-left:auto}
-.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
-.kpi{padding:14px 16px}
-.kpi .k{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
-.kpi .v{font-size:28px;font-weight:650;letter-spacing:-.02em;margin-top:2px;font-variant-numeric:tabular-nums}
-.kpi .d{font-size:12px;color:var(--ink-3)}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex:none}
 .legend{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:12px;color:var(--ink-2);margin:0 0 12px}
 .legend span{display:inline-flex;align-items:center;gap:6px}
@@ -68,8 +63,19 @@ button:hover{border-color:var(--ink-3)}
 .g-ctrl{display:flex;gap:8px;align-items:center}
 .g-ctrl label{font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px}
 .g-wrap{overflow:auto;max-height:680px;border:1px solid var(--line);border-radius:8px;position:relative}
-.g-grid{min-width:860px;position:relative;--lab:260px}
-@media (max-width:700px){.g-grid{--lab:150px;min-width:640px}.filters{position:static}}
+.g-grid{min-width:900px;position:relative;--ws:120px;--sub:250px;--lab:calc(var(--ws) + var(--sub))}
+@media (max-width:700px){.g-grid{--ws:84px;--sub:150px;min-width:700px}.filters{position:static}}
+.g-two{display:grid;grid-template-columns:var(--ws) var(--sub);padding:0!important}
+.g-two>span{padding:5px 10px;min-width:0}
+.g-two .c-ws{font-weight:650;font-size:12px;border-right:1px solid var(--line)}
+.g-head .g-two>span{display:flex;align-items:flex-end}
+.g-first{border-top:2px solid var(--ink-3)}
+.g-head+.g-first{border-top:0}
+.g-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.g-tab{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 12px}
+.g-tab .n{font-size:11px;color:var(--ink-3)}
+.g-tab.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.g-tab.on .n{color:var(--surface);opacity:.8}
 .g-row{display:grid;grid-template-columns:var(--lab) 1fr;min-height:30px;border-bottom:1px solid var(--line)}
 .g-row:hover .g-lab,.g-row:hover .g-track{background:var(--surface-2)}
 .g-lab{position:sticky;left:0;z-index:2;background:var(--surface);padding:5px 10px;font-size:12px;border-right:1px solid var(--line);overflow:hidden}
@@ -133,15 +139,12 @@ table.items{border-collapse:collapse;width:100%;min-width:1100px;font-size:13px}
     <span class="active-note" id="active-note"></span>
   </div>
 
-  <div class="kpis" id="kpis"></div>
 
   <div class="card section">
     <div class="row-actions">
-      <h2 style="margin:0">Timeline <span class="muted" id="g-count"></span></h2>
-      <div class="g-ctrl">
-        <label>Group by<select id="g-group"><option value="floor">Floor → Workstream</option><option value="ws">Workstream → Floor</option></select></label>
-      </div>
+      <h2 style="margin:0">Timeline: <span id="g-floor"></span> <span class="muted" id="g-count"></span></h2>
     </div>
+    <div class="g-tabs" id="g-tabs" role="tablist" aria-label="Floor"></div>
     <div class="legend g-legend">
       <span><i class="lg-plan"></i>Planned (target start → target end)</span>
       <span><i class="lg-bar" style="background:var(--done)"></i>Completed (start → actual end)</span>
@@ -191,14 +194,15 @@ $('foot').textContent = `Built by the B9 skill from the database sheet. Dates, s
 const F = {floor:'', ws:'', state:'', q:''};
 function fillSelect(sel, all, values, labelFn){ sel.innerHTML=''; sel.append(el('option',{value:''},all)); values.forEach(v=>sel.append(el('option',{value:v}, labelFn?labelFn(v):v))); }
 const floors = D.floors.filter(f => items.some(i=>i.floor===f));
-fillSelect($('f-floor'),'All floors',floors);
+$('f-floor').innerHTML=''; floors.forEach(f=>$('f-floor').append(el('option',{value:f},f)));
+F.floor=floors[0]||''; $('f-floor').value=F.floor;
 fillSelect($('f-ws'),'All workstreams',D.workstreams);
 fillSelect($('f-state'),'All statuses',STATES.map(s=>s.k),k=>S[k].label);
 $('f-floor').onchange=e=>{F.floor=e.target.value;render();};
 $('f-ws').onchange=e=>{F.ws=e.target.value;render();};
 $('f-state').onchange=e=>{F.state=e.target.value;render();};
 $('f-q').oninput=e=>{F.q=e.target.value.trim().toLowerCase();render();};
-$('reset').onclick=()=>{Object.assign(F,{floor:'',ws:'',state:'',q:''});$('f-floor').value='';$('f-ws').value='';$('f-state').value='';$('f-q').value='';render();};
+$('reset').onclick=()=>{Object.assign(F,{ws:'',state:'',q:''});$('f-ws').value='';$('f-state').value='';$('f-q').value='';render();};
 function setFilter(k,v){F[k]=(F[k]===v?'':v); $({floor:'f-floor',ws:'f-ws',state:'f-state'}[k]).value=F[k]; render();}
 const match = (i, skip) => (skip==='floor'||!F.floor||i.floor===F.floor) && (skip==='ws'||!F.ws||i.ws===F.ws) &&
   (skip==='state'||!F.state||i.g===F.state) &&
@@ -210,53 +214,14 @@ function showTip(e, html){ tip.innerHTML=html; tip.style.display='block'; const 
 const hideTip=()=>{tip.style.display='none';};
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
-// ---------- KPIs ----------
-function kpis(list){
-  const n=list.length, c=n=>list.filter(i=>i.g===n).length;
-  const done=c('Completed'), late=c('Overdue'), prog=c('On track'), none=c('No date');
-  const doneWithTarget=list.filter(i=>i.g==='Completed'&&i.actual&&i.end);
-  const onTime=doneWithTarget.filter(i=>i.actual<=i.end).length;
-  const lateDays=list.filter(i=>i.g==='Overdue'&&i.days_late!=null).map(i=>i.days_late);
-  const avgLate=lateDays.length?Math.round(lateDays.reduce((a,b)=>a+b,0)/lateDays.length):0;
-  const tiles=[
-    {k:'Total items', v:n, d:(()=>{const f=new Set(list.map(i=>i.floor)).size, w=new Set(list.map(i=>i.ws)).size; return `${f} floor${f===1?'':'s'} · ${w} workstream${w===1?'':'s'}`;})()},
-    {k:'Completed', v:`${pct(done,n)}%`, d:`${done} of ${n} items`, s:'Completed', c:'--done'},
-    {k:'Overdue', v:late, d:`${pct(late,n)}% of items · avg ${avgLate} days late`, s:'Overdue', c:'--late'},
-    {k:'In progress', v:prog, d:'not done, still within date', s:'On track', c:'--prog'},
-    {k:'No date / no update', v:none, d:'needs a target or an update', s:'No date', c:'--none'},
-    {k:'Finished on time', v:doneWithTarget.length?`${pct(onTime,doneWithTarget.length)}%`:'–', d:`${onTime} of ${doneWithTarget.length} completed items with a target date`}
-  ];
-  const box=$('kpis'); box.innerHTML='';
-  tiles.forEach(t=>{
-    const card=el('div',{class:'card kpi'+(t.s?'':''), role:t.s?'button':null, tabindex:t.s?'0':null, style:t.s?'cursor:pointer':null,
-      title:t.s?`Show only: ${S[t.s].label}`:null},
-      el('div',{class:'k'}, t.c?el('i',{class:'dot',style:`background:var(${t.c})`}):null, t.k),
-      el('div',{class:'v'}, t.v), el('div',{class:'d'}, t.d));
-    if(t.s){ card.onclick=()=>setFilter('state',t.s); card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFilter('state',t.s);}}; if(F.state===t.s) card.style.outline='2px solid var(--ink)'; }
-    box.append(card);
-  });
-}
-
 // ---------- Gantt timeline ----------
 const DAY=86400000;
 const toT = d => d ? Date.parse(d+'T00:00:00Z') : null;
 const TODAY = toT(D.today);
 function finishOf(i){ return i.g==='Completed' ? (i.actual||i.due||i.end) : (i.due||i.end); }
-function ganttGroups(list){
-  const by=$('g-group').value;
-  const k1=by==='floor'?'floor':'ws', k2=by==='floor'?'ws':'floor';
-  const o1=by==='floor'?floors:D.workstreams, o2=by==='floor'?D.workstreams:floors;
-  const out=[];
-  o1.forEach(a=>{ const A=list.filter(i=>i[k1]===a); if(!A.length) return;
-    const g={name:a,n:A.length,done:A.filter(i=>i.g==='Completed').length,late:A.filter(i=>i.g==='Overdue').length,subs:[]};
-    o2.forEach(b=>{ const B=A.filter(i=>i[k2]===b); if(B.length) g.subs.push({name:b,items:B}); });
-    out.push(g); });
-  return out;
-}
 function gantt(list){
   const box=$('gantt'); box.innerHTML='';
   const rows=list.filter(i=>i.g!=='Note');
-  $('g-count').textContent=`(${rows.length} items)`;
   if(!rows.length){ box.append(el('div',{class:'muted',style:'padding:16px'},'No items for these filters.')); return; }
   // date range of the filtered items (+ today)
   const ts=[TODAY];
@@ -280,20 +245,16 @@ function gantt(list){
   let w=new Date(lo); w.setUTCDate(w.getUTCDate()+((8-w.getUTCDay())%7));
   for(let t=w.getTime(); t<=hi; t+=weekStep*DAY){ lines.push({t}); axis.append(el('div',{class:'g-wk',style:`left:${X(t)}`},String(new Date(t).getUTCDate()))); }
   const tf=(TODAY-lo)/span; axis.append(el('div',{class:'g-today-lab',style:`left:${X(TODAY)};transform:translateX(${tf>0.88?'-100%':tf<0.12?'0':'-50%'})`},'Today '+fmtD(D.today)));
-  grid.append(el('div',{class:'g-row g-head'},el('div',{class:'g-lab'},'Item'),axis));
+  grid.append(el('div',{class:'g-row g-head'},el('div',{class:'g-lab g-two'},el('span',{class:'c-ws'},'Workstream'),el('span',{class:'c-sub'},'Substream')),axis));
   const vlines = () => lines.map(l=>el('div',{class:'g-vl'+(l.mon?' mon':''),style:`left:${X(l.t)}`}));
-  const groups=ganttGroups(rows);
-  groups.forEach(g=>{
-    grid.append(el('div',{class:'g-row g-grp l1'},el('div',{class:'g-lab'},`${g.name} · ${pct(g.done,g.n)}% done${g.late?` · ${g.late} overdue`:''}`),el('div',{class:'g-track'},...vlines())));
-    g.subs.forEach(sg=>{
-      grid.append(el('div',{class:'g-row g-grp l2'},el('div',{class:'g-lab'},`${sg.name} (${sg.items.length})`),el('div',{class:'g-track'},...vlines())));
-      sg.items.forEach(i=>grid.append(ganttRow(i,X,W,vlines)));
-    });
+  D.workstreams.forEach(w=>{
+    const its=rows.filter(i=>i.ws===w); if(!its.length) return;
+    its.forEach((i,k)=>grid.append(ganttRow(i,X,W,vlines,k===0?w:'',k===0)));
   });
   grid.append(el('div',{class:'g-today',style:`left:calc(var(--lab) + (100% - var(--lab)) * ${(TODAY-lo)/span})`}));
   box.append(grid);
 }
-function ganttRow(i,X,W,vlines){
+function ganttRow(i,X,W,vlines,wsLabel,first){
   const s=S[i.g];
   const tr=el('div',{class:'g-track'},...vlines());
   const st=toT(i.start), en=toT(i.end), fin=toT(finishOf(i)), due=toT(i.due), act=toT(i.actual);
@@ -316,12 +277,26 @@ function ganttRow(i,X,W,vlines){
     (i.actual?`<br>Actual end: ${fmtD(i.actual)}`:'')+(i.days_late?`<br><b style="display:inline">${i.days_late} days late</b>`:'');
   hit.onmousemove=e=>showTip(e,html); hit.onmouseleave=hideTip;
   tr.append(hit);
-  const lab=el('div',{class:'g-lab',title:`${i.sub} — ${i.floor} · ${i.ws}`},
+  const lab=el('div',{class:'g-lab g-two',title:`${i.ws} · ${i.sub}`},
+    el('span',{class:'c-ws'},wsLabel),
+    el('span',{class:'c-sub'},
     el('span',{class:'t'},el('i',{class:'dot',style:`background:var(${s.c});margin-right:6px`}),i.sub),
-    el('span',{class:'m'},`${s.label}${i.days_late?` · ${i.days_late}d late`:''}${i.actual?` · done ${fmtD(i.actual)}`:(i.g==='Completed'?' · date not given':(i.due?` · due ${fmtD(i.due)}`:''))}`));
-  return el('div',{class:'g-row'},lab,tr);
+    el('span',{class:'m'},`${s.label}${i.days_late?` · ${i.days_late}d late`:''}${i.actual?` · done ${fmtD(i.actual)}`:(i.g==='Completed'?' · date not given':(i.due?` · due ${fmtD(i.due)}`:''))}`)));
+  return el('div',{class:'g-row'+(first?' g-first':'')},lab,tr);
 }
-$('g-group').onchange=()=>render();
+function floorTabs(list){
+  const t=$('g-tabs'); t.innerHTML='';
+  floors.forEach(f=>{
+    const n=items.filter(i=>i.floor===f&&i.g!=='Note'&&match(i,'floor')).length;
+    const b=el('button',{type:'button',role:'tab','aria-selected':String(F.floor===f),class:'g-tab'+(F.floor===f?' on':'')},f,el('span',{class:'n'},String(n)));
+    b.onclick=()=>{F.floor=f;$('f-floor').value=f;render();};
+    t.append(b);
+  });
+  const fl=list.filter(i=>i.g!=='Note');
+  const done=fl.filter(i=>i.g==='Completed').length, late=fl.filter(i=>i.g==='Overdue').length;
+  $('g-floor').textContent=F.floor;
+  $('g-count').textContent=`(${fl.length} items · ${pct(done,fl.length)}% completed · ${late} overdue)`;
+}
 
 // ---------- table ----------
 const COLS=[
@@ -371,11 +346,11 @@ $('theme').onclick=()=>{ const r=document.documentElement; const dark=r.getAttri
 function render(){
   const list=items.filter(i=>match(i));
   const realList=list.filter(i=>i.g!=='Note');
-  kpis(realList);
+  floorTabs(realList);
   gantt(realList);
   table(list);
   const act=[F.floor,F.ws,F.state&&S[F.state].label,F.q&&`“${F.q}”`].filter(Boolean);
-  $('active-note').textContent=act.length?`Showing: ${act.join(' · ')}`:'Showing everything';
+  $('active-note').textContent=`Showing: ${act.join(' · ')}`;
 }
 render();
 })();

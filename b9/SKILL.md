@@ -1,6 +1,6 @@
 ---
 name: b9
-description: B9 site progress dashboard. Reads the B9 work-schedule Google Sheet (the "database", one tab per workstream - Civil, HVAC, Electrical, Plumber, Stone, POP, Waterproofing) and rebuilds the B9 Dashboard Excel in the fixed company format, floor by floor, with target, revised and actual dates and the latest status of every item, plus an interactive HTML dashboard with KPIs, charts and filters. Use when the user types "/b9 refresh" or "/b9", or asks to refresh, update or rebuild the B9 dashboard, or asks what is completed, pending or overdue on the B9 site.
+description: B9 site progress dashboard. Reads the B9 work-schedule Google Sheet (the "database", one tab per workstream - Civil, HVAC, Electrical, Plumber, Stone, POP, Waterproofing) and rebuilds the B9 Dashboard Excel in the fixed company format, floor by floor, with target, revised and actual dates and the latest status of every item, plus an interactive HTML dashboard with a floor-by-floor Gantt timeline and filters. Use when the user types "/b9 refresh" or "/b9", or asks to refresh, update or rebuild the B9 dashboard, or asks what is completed, pending or overdue on the B9 site.
 ---
 
 # B9 Dashboard
@@ -29,7 +29,7 @@ You can also answer questions like "what is overdue on the second floor?". If th
 
 **Outputs of every refresh:**
 1. **Excel** `B9_Dashboard_<DD-Mon-YYYY>.xlsx`: the company format.
-2. **HTML** `B9_Dashboard_<DD-Mon-YYYY>.html`: the same data, interactive. It has KPI tiles, a **Gantt timeline** (planned vs actual or latest revised dates, a today line, and overdue items still open; grouped by floor or by workstream), a full item table, filters for floor, workstream, status and search (every tile, the timeline and the table follow them), and a CSV download. It's one self-contained file: it opens in any browser, works offline and can be shared on WhatsApp or email.
+2. **HTML** `B9_Dashboard_<DD-Mon-YYYY>.html`: the same data, interactive. It shows **one floor at a time** (Basement first; floor tabs to switch): a **Gantt timeline** with Workstream and Substream columns and one bar row per substream (planned vs actual or latest revised dates, a today line, overdue items still open), a full item table, filters for floor, workstream, status and search (the timeline and table both follow them), and a CSV download. No KPI tiles. It's one self-contained file: it opens in any browser, works offline and can be shared on WhatsApp or email.
 
 The Excel always has 2 sheets:
 - **Dash Board**: the company format (`assets/dashboard_template.xlsx`).
@@ -105,7 +105,7 @@ Source: <sheet name>
 - <plain-English point, e.g. "POP, Master Room (2nd floor): end date is before start date">
 
 📥 Excel (company format): <link to the .xlsx>
-📊 Interactive dashboard: <link to the .html>. Open it in a browser; use the filters at the top (or click a KPI tile), hover a timeline bar to see its dates, and click a column heading to sort.
+📊 Interactive dashboard: <link to the .html>. Open it in a browser; pick a floor from the tabs, use the filters at the top, hover a timeline bar to see its dates, and click a column heading to sort.
 ```
 
 Then, in one line: *"Type **/b9 refresh** any time to get the latest."*

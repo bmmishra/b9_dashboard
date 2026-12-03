@@ -76,9 +76,10 @@ Other choices made during the build (the owner can reverse these):
 
 `--html FILE` writes a self-contained page from `assets/dashboard_template.html`. The script injects one JSON block (`write_html`) and checks it (`check_html`).
 - **No external libraries:** plain HTML, CSS and JS, so it works offline and in claude.ai.
-- **Contents:** KPI tiles; a Gantt timeline (planned box, actual/forecast bar by status, target-end diamond, dashed 'still open' to today, today line; grouped Floor→Workstream or Workstream→Floor; hover for dates); a sortable item table; CSV export.
+- **Contents:** one floor at a time (default Basement; floor tabs plus the Floor filter, which has no 'All' option). A Gantt timeline with Workstream | Substream | bar columns: planned box, actual/forecast bar by status, target-end diamond, dashed 'still open' to today, today line, hover for dates. Then a sortable item table and CSV export.
+- **Removed on request (03-Dec, 2nd round):** KPI tiles, and the Group-by option.
 - **Removed on request (03-Dec):** progress-by-floor and progress-by-workstream bars, the floor × workstream grid, most overdue, changes, and data checks (the last two still appear in the Excel Refresh Log and in the chat summary).
-- **Filters:** floor, workstream, status and search, plus click-to-filter on the KPI tiles. **Every** view (tiles, timeline, table) uses the same filtered list. The earlier bar charts ignored their own dimension's filter, which looked like a bug and was fixed by removing them.
+- **Filters:** floor, workstream, status and search. The timeline and table use the same filtered list. The earlier bar charts ignored their own dimension's filter, which looked like a bug and was fixed by removing them.
 - **Colours:** status colours are fixed (green = completed, blue = in progress, red = overdue, grey = no date) and always shown with a label.
 - **Themes:** light and dark both have their own colour steps, plus a theme toggle.
 - **Checked:** with Playwright in light, dark and at 390px phone width. Filters work, no console errors, no horizontal scroll.
