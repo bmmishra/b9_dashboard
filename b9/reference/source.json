@@ -1,4 +1,4 @@
 {
-  "sheet_url": "PASTE-THE-GOOGLE-SHEET-LINK-HERE (package.sh fills this in)",
-  "note": "The B9 work-schedule Google Sheet used as the database. Set it when building the zip: ./package.sh \"<sheet link>\""
+  "sheet_url": "https://docs.google.com/spreadsheets/d/1JnZ4Reeca5z8DEX7WFbdYxKoMikOq_i-RKHQwsdlOEU/edit?usp=sharing",
+  "note": "The B9 work-schedule Google Sheet used as the database. To change it: ./package.sh \"<new sheet link>\" (updates this file and dist/b9.zip)."
 }

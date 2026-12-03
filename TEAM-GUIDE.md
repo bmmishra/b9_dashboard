@@ -11,8 +11,6 @@
    - **Keeps the sheet private:** **Settings → Connectors → Google Drive** → **Connect**, using a Google account that can open the sheet.
    - If neither is done, Claude will ask you to download the sheet as Excel and attach it. That works too, just with one extra step.
 
-The first time you type `/b9 refresh`, Claude may ask for the link of the B9 Google Sheet. Paste it.
-
 ## Daily use: one command
 
 Type: **`/b9 refresh`**

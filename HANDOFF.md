@@ -11,15 +11,15 @@ b9/                         ← the skill (zipped by package.sh)
   SKILL.md                  ← instructions Claude follows
   scripts/build_dashboard.py← the ONLY way the Excel is made (+ --self-test)
   reference/reading-rules.md← how the sheet is interpreted
-  reference/source.json     ← database link (placeholder in git; real link only in the zip)
+  reference/source.json     ← the permanent database link (owner decides when it changes)
   assets/dashboard_template.xlsx
-package.sh                  ← self-test + builds dist/b9.zip (no link, committed)
-                              and dist/private/b9-with-link.zip (./package.sh "<sheet link>", git-ignored)
+package.sh                  ← self-test + builds dist/b9.zip; ./package.sh "<new link>" changes the sheet link
+dist/b9.zip                 ← the upload file (committed, sheet link built in)
 tests/run_tests.sh          ← self-test, plus a real-data test if tests/private/sheet.xlsx exists
 TEAM-GUIDE.md               ← for users
 ```
 
-**This repository is public.** Only `dist/b9.zip` (built with no sheet link) is committed; everything else in `dist/` and `tests/private/` is git-ignored. Don't commit the sheet link or real site data.
+**This repository is public.** On the owner's instruction, the sheet link is committed (in `source.json` and `dist/b9.zip`) so users never have to enter it. Real site data and outputs stay out of git (`dist/*` except `b9.zip`, and `tests/private/`).
 
 ## Decisions agreed with the owner (03-Dec-2026)
 
@@ -32,7 +32,7 @@ TEAM-GUIDE.md               ← for users
 | 5 | Actual End when the sheet says only "Completed" | **Use the review column's date** where "Completed" first appears |
 | 6 | Staircase, Lift, De-shuttering, rooms without a floor | **"Common / Others" section** at the bottom |
 | 7 | Output | **Excel download** (not written back into the Google Sheet) |
-| 8 | Sheet link | Same link for testing; **it will change** when handed to users → `./package.sh "<new link>"` |
+| 8 | Sheet link | **Fixed in the skill; users are never asked.** The owner will say when to change it → `./package.sh "<new link>"`, then commit and upload |
 
 Other choices made during the build (the owner can reverse these):
 - Dates on the dashboard show as `dd-mmm-yy` (01-Oct-26) instead of the template's `mm-dd-yy`, so there's no day/month confusion. This is the only change to the template's look.
@@ -75,4 +75,4 @@ Other choices made during the build (the owner can reverse these):
 
 - **Manpower tab:** once it's added, extend `parse_tab`/`run` to read it and fill column O (and UOM/Qty if provided). Ask the owner for its columns.
 - Test `/b9 refresh` on claude.ai with the final sheet link and sharing settings, and confirm which data route works there.
-- Rebuild with the users' sheet link: `./package.sh "<link>"`. Then either upload `dist/private/b9-with-link.zip`, or upload `dist/b9.zip` and paste the link on the first refresh.
+- When the owner gives the new sheet link: `./package.sh "<link>"`, commit `source.json` and `dist/b9.zip`, and re-upload the zip.

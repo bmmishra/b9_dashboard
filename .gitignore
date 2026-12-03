@@ -1,5 +1,4 @@
-# Only the link-free zip is committed. Outputs, samples and the
-# link-baked zip stay local (this repository is public).
+# Only the upload zip is committed; outputs and samples stay local.
 dist/*
 !dist/b9.zip
 __pycache__/

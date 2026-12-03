@@ -39,16 +39,8 @@ How the script reads the sheet is described in `reference/reading-rules.md`. Rea
 
 ### Step 1: Which sheet?
 
-Use, in this order:
-1. A Google Sheet link in the user's message.
-2. `sheet_url` in `reference/source.json`.
-3. If neither exists (the value starts with `PASTE`), ask with this message and wait:
-
-```
-📊 B9 Dashboard. Please send:
-
-1. The link of the B9 work-schedule Google Sheet:
-```
+The database link is fixed in `reference/source.json` (`sheet_url`). **Always use it, and never ask the user for a link.**
+Use a different link only if the user puts one in their message (`/b9 refresh <link>`).
 
 ### Step 2: Get the latest data (try in this order, and stop at the first that works)
 

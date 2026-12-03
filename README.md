@@ -8,12 +8,12 @@ A claude.ai skill: type **`/b9 refresh`** to rebuild the B9 site progress dashbo
 ## Download
 
 **[dist/b9.zip](dist/b9.zip)**: upload it at claude.ai → Settings → Capabilities → Skills.
-This zip has no sheet link inside. On the first `/b9 refresh`, Claude asks for the link of the B9 Google Sheet.
+The B9 sheet link is built in (`b9/reference/source.json`), so users never have to give it.
 
-To rebuild it (and, optionally, a private copy with the link built in):
+To change the sheet link later and rebuild the zip:
 
 ```bash
-./package.sh "https://docs.google.com/spreadsheets/d/<sheet id>/edit"
+./package.sh "https://docs.google.com/spreadsheets/d/<new sheet id>/edit"
 ```
 
-This produces `dist/b9.zip` (no link; committed) and `dist/private/b9-with-link.zip` (link inside; never committed).
+Then commit `b9/reference/source.json` and `dist/b9.zip`, and upload the new zip.
