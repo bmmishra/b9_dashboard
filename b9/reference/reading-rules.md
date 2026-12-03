@@ -61,6 +61,20 @@ Other tabs (for example a future MANPOWER tab) are skipped and listed in the Ref
 - An item is **completed** only if its **latest** entry is a completion, or its Remarks start with one.
 - If it was marked completed earlier but later columns have new dates, it shows as *not* completed, with "Earlier marked …" in the status.
 
+## HTML dashboard KPIs
+
+| KPI | Meaning |
+|---|---|
+| Total items | Items in the sheet (site notes not counted) |
+| Completed | % and count of items whose status is Completed |
+| Overdue | Count; "avg … days late" = average of (refresh date − latest planned date) over overdue items |
+| In progress | Not completed, latest planned date still ahead |
+| No date / no update | Items with no planned date, or with dates but no update written |
+| Finished on time | Of completed items that have both a Target End and an Actual End: % where Actual End ≤ Target End |
+| Grid cell | % completed for that floor and workstream; ⚠ n = overdue items in it |
+
+All figures follow the filters at the top.
+
 ## Status words
 
 | Status line | Meaning |

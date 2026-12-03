@@ -13,6 +13,7 @@ b9/                         ← the skill (zipped by package.sh)
   reference/reading-rules.md← how the sheet is interpreted
   reference/source.json     ← the permanent database link (owner decides when it changes)
   assets/dashboard_template.xlsx
+  assets/dashboard_template.html ← the interactive dashboard page (script fills in the data)
 package.sh                  ← self-test + builds dist/b9.zip; ./package.sh "<new link>" changes the sheet link
 dist/b9.zip                 ← the upload file (committed, sheet link built in)
 tests/run_tests.sh          ← self-test, plus a real-data test if tests/private/sheet.xlsx exists
@@ -70,6 +71,16 @@ Other choices made during the build (the owner can reverse these):
   - rendered with LibreOffice; the formulas calculate
   - the `--previous` change list was checked
 - The zip was unpacked into a clean folder and run through the `--xlsx` and `--input` routes.
+
+## Interactive HTML dashboard (added 03-Dec-2026)
+
+`--html FILE` writes a self-contained page from `assets/dashboard_template.html`. The script injects one JSON block (`write_html`) and checks it (`check_html`).
+- **No external libraries:** plain HTML, CSS and JS, so it works offline and in claude.ai.
+- **Contents:** KPI tiles; stacked bars by floor and by workstream; a floor × workstream grid (sequential blue = % complete, ⚠ = overdue count); most overdue; changes; a sortable item table; data checks; CSV export.
+- **Filters:** floor, workstream, status and search, plus click-to-filter on tiles, bars and grid cells.
+- **Colours:** status colours are fixed (green = completed, blue = in progress, red = overdue, grey = no date) and always shown with a label.
+- **Themes:** light and dark both have their own colour steps, plus a theme toggle.
+- **Checked:** with Playwright in light, dark and at 390px phone width. Filters work, no console errors, no horizontal scroll.
 
 ## Next steps / ideas
 

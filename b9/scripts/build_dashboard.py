@@ -15,6 +15,7 @@ Input (pick one):
 Other options:
   --output FILE.xlsx     where to write the dashboard (required unless --self-test)
   --previous FILE.xlsx   an earlier B9 dashboard, to list what changed
+  --html FILE.html       also write the interactive HTML dashboard (KPIs, charts, filters)
   --today YYYY-MM-DD     date used for "Overdue" (default: today)
   --self-test            build from a built-in sample and check the result
 
@@ -38,6 +39,7 @@ except ImportError:  # pragma: no cover
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(HERE, "..", "assets", "dashboard_template.xlsx")
+HTML_TEMPLATE = os.path.join(HERE, "..", "assets", "dashboard_template.html")
 
 HEADERS = [
     "Floor Name", "Workstream", "Substream", "Target Start date",
@@ -609,6 +611,61 @@ def write_workbook(src, items, rows, problems, changes, out_path, today):
 
 
 # ----------------------------------------------------------------------------
+# Interactive HTML dashboard (same data as the Excel)
+# ----------------------------------------------------------------------------
+def write_html(src, items, problems, changes, today, path):
+    iso = lambda d: d.isoformat() if d else None
+    data = {
+        "title": src.get("title", ""),
+        "url": src.get("url", ""),
+        "refreshed": dt.datetime.now().strftime("%d-%b-%Y %H:%M"),
+        "today": today.isoformat(),
+        "floors": FLOORS + [OTHERS],
+        "workstreams": WORKSTREAMS,
+        "items": [],
+        "changes": changes,
+        "checks": [{"tab": t.strip(), "row": r, "msg": m} for t, r, m in problems],
+    }
+    for it in items:
+        due = it.get("due")
+        data["items"].append({
+            "floor": it["floor"] or OTHERS, "ws": it["workstream"], "sub": substream_name(it),
+            "state": it["state"], "status": it["status"],
+            "start": iso(it.get("start_d")), "end": iso(it.get("end_d")),
+            "rev1": iso(it.get("rev1")), "rev2": iso(it.get("rev2")),
+            "actual": iso(it.get("actual")), "due": iso(due),
+            "days_late": (today - due).days if it["state"] == "Overdue" and due else None,
+            "tab": it["tab"].strip(), "row": it["row"],
+        })
+    with open(HTML_TEMPLATE, encoding="utf-8") as f:
+        page = f.read()
+    payload = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
+    if "/*__B9_DATA__*/" not in page:
+        raise RuntimeError("HTML template is missing its data slot")
+    page = page.replace("/*__B9_DATA__*/", payload)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(page)
+
+
+def check_html(path, n_items):
+    errs = []
+    with open(path, encoding="utf-8") as f:
+        page = f.read()
+    m = re.search(r'<script id="b9-data" type="application/json">(.*?)</script>', page, re.S)
+    if not m:
+        return ["HTML data block missing"]
+    try:
+        data = json.loads(m.group(1))
+    except ValueError as e:
+        return ["HTML data is not valid: %s" % e]
+    if len(data.get("items", [])) != n_items:
+        errs.append("HTML has %d items, expected %d" % (len(data.get("items", [])), n_items))
+    if "/*__B9_DATA__*/" in page:
+        errs.append("HTML data slot not filled")
+    return errs
+
+
+# ----------------------------------------------------------------------------
 # Changes vs previous dashboard
 # ----------------------------------------------------------------------------
 def read_previous(path):
@@ -689,7 +746,7 @@ def check_output(path, n_rows):
 # ----------------------------------------------------------------------------
 # Main
 # ----------------------------------------------------------------------------
-def run(src, out_path, today, previous=None):
+def run(src, out_path, today, previous=None, html_path=None):
     problems, items, tabs_read = [], [], []
     for tab, rows in src["tabs"].items():
         wsn = workstream_of(tab)
@@ -709,10 +766,13 @@ def run(src, out_path, today, previous=None):
         changes = diff(prev, rows) if prev is not None else None
     write_workbook(src, items, rows, problems, changes, out_path, today)
     errs = check_output(out_path, len(rows))
+    if html_path:
+        write_html(src, items, problems, changes, today, html_path)
+        errs += check_html(html_path, len(items))
     return items, rows, problems, changes, tabs_read, errs
 
 
-def summary_text(src, items, problems, changes, tabs_read, out_path, errs):
+def summary_text(src, items, problems, changes, tabs_read, out_path, errs, html_path=None):
     real = [it for it in items if not it.get("note")]
     lines = []
     if errs:
@@ -721,6 +781,8 @@ def summary_text(src, items, problems, changes, tabs_read, out_path, errs):
         return "\n".join(lines)
     lines.append("OUTPUT CHECK PASSED")
     lines.append("File: " + out_path)
+    if html_path:
+        lines.append("HTML: " + html_path)
     lines.append("Database: " + src.get("title", ""))
     lines.append("Items: %d | Completed: %d | On track: %d | Overdue: %d | No date / no update: %d" % (
         len(real), sum(i["state"] == "Completed" for i in real), sum(i["state"] == "On track" for i in real),
@@ -800,7 +862,8 @@ def self_test_source():
 def self_test(out=None):
     out = out or os.path.join(tempfile.gettempdir(), "_b9_selftest.xlsx")
     today = dt.date(2026, 11, 1)
-    items, rows, problems, changes, tabs_read, errs = run(self_test_source(), out, today)
+    html = os.path.splitext(out)[0] + ".html"
+    items, rows, problems, changes, tabs_read, errs = run(self_test_source(), out, today, html_path=html)
     by = {(i["workstream"], i["floor"], substream_name(i)): i for i in items}
     checks = [
         (by[("Civil", "Basement", "Plaster")]["state"] == "Completed", "civil completed"),
@@ -836,6 +899,7 @@ def main():
     g.add_argument("--self-test", action="store_true")
     ap.add_argument("--output")
     ap.add_argument("--previous")
+    ap.add_argument("--html", help="also write the interactive HTML dashboard here")
     ap.add_argument("--today")
     ap.add_argument("--url", help="sheet link to show in the log")
     ap.add_argument("--title", help="database name to show in the log")
@@ -862,8 +926,8 @@ def main():
         src["url"] = a.url
     if a.title:
         src["title"] = a.title
-    items, rows, problems, changes, tabs_read, errs = run(src, a.output, today, a.previous)
-    print(summary_text(src, items, problems, changes, tabs_read, a.output, errs))
+    items, rows, problems, changes, tabs_read, errs = run(src, a.output, today, a.previous, a.html)
+    print(summary_text(src, items, problems, changes, tabs_read, a.output, errs, a.html))
     sys.exit(1 if errs else 0)
 
 

@@ -17,6 +17,13 @@ Type: **`/b9 refresh`**
 
 You get:
 - the **B9 Dashboard** Excel to download (the company format, every time)
+- an **interactive dashboard (.html)**. Open it in any browser (phone or laptop); no login and no internet needed. It shows:
+  - KPI tiles: total, % completed, overdue, in progress, no date or update, finished on time
+  - progress bars by floor and by workstream
+  - a floor × workstream grid (% completed, ⚠ overdue count)
+  - the most overdue items, the changes since last time, and the full item list
+  - **filters**: floor, workstream, status and search. You can also click a KPI tile, a bar or a grid cell to filter. Click a column heading to sort. "Download filtered list (CSV)" saves what you see.
+  - you can forward the .html file on WhatsApp or email; it opens on its own
 - a short summary in chat: totals per floor, the most overdue items, what changed since the last dashboard, and anything in the sheet that looks wrong
 
 Tips:

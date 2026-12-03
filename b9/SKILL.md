@@ -1,6 +1,6 @@
 ---
 name: b9
-description: B9 site progress dashboard. Reads the B9 work-schedule Google Sheet (the "database", one tab per workstream - Civil, HVAC, Electrical, Plumber, Stone, POP, Waterproofing) and rebuilds the B9 Dashboard Excel in the fixed company format, floor by floor, with target, revised and actual dates and the latest status of every item. Use when the user types "/b9 refresh" or "/b9", or asks to refresh, update or rebuild the B9 dashboard, or asks what is completed, pending or overdue on the B9 site.
+description: B9 site progress dashboard. Reads the B9 work-schedule Google Sheet (the "database", one tab per workstream - Civil, HVAC, Electrical, Plumber, Stone, POP, Waterproofing) and rebuilds the B9 Dashboard Excel in the fixed company format, floor by floor, with target, revised and actual dates and the latest status of every item, plus an interactive HTML dashboard with KPIs, charts and filters. Use when the user types "/b9 refresh" or "/b9", or asks to refresh, update or rebuild the B9 dashboard, or asks what is completed, pending or overdue on the B9 site.
 ---
 
 # B9 Dashboard
@@ -14,7 +14,7 @@ Users are **non-technical site and office staff**. When talking to them:
 
 | Command | What it does |
 |---|---|
-| `/b9 refresh` | Reads the latest database sheet and gives the updated **B9 Dashboard** Excel, plus a short summary in chat |
+| `/b9 refresh` | Reads the latest database sheet and gives the updated **B9 Dashboard** Excel, the **interactive HTML dashboard**, and a short summary in chat |
 | `/b9 refresh <sheet link>` | The same, but for a different sheet link (for example a new month's sheet) |
 | `/b9` alone | Treat it as `/b9 refresh` |
 
@@ -23,11 +23,15 @@ You can also answer questions like "what is overdue on the second floor?". If th
 ## THE GOLDEN RULES
 
 1. **Read only.** Never edit, sort or write to the database Google Sheet.
-2. **The format never changes.** Create the dashboard **only** with `scripts/build_dashboard.py`. Never build or edit the Excel any other way: no manual cell edits, and no "fixing" a figure by hand.
+2. **The format never changes.** Create the Excel **and** the HTML dashboard **only** with `scripts/build_dashboard.py` (the HTML comes from `assets/dashboard_template.html`). Never build or edit either file any other way: no manual cell edits, no hand-written HTML or artifact versions of the dashboard, and no "fixing" a figure by hand.
 3. **Never hand over a failed file.** If the script prints `OUTPUT CHECK FAILED` or `READ FAILED`, don't give the file to the user. Fix the input (read the sheet again another way) and re-run.
 4. **Never invent data.** Every date and status comes from the sheet, through the script.
 
-The dashboard always has 2 sheets:
+**Outputs of every refresh:**
+1. **Excel** `B9_Dashboard_<DD-Mon-YYYY>.xlsx`: the company format.
+2. **HTML** `B9_Dashboard_<DD-Mon-YYYY>.html`: the same data, interactive. It has KPI tiles, progress by floor and by workstream, a floor × workstream grid, the most overdue items, changes, a full item table, filters for floor, workstream, status and search, and a CSV download. It's one self-contained file: it opens in any browser, works offline and can be shared on WhatsApp or email.
+
+The Excel always has 2 sheets:
 - **Dash Board**: the company format (`assets/dashboard_template.xlsx`).
 - **Refresh Log**: when it was refreshed, totals by floor, what changed, and points to check in the database.
 
@@ -73,7 +77,7 @@ Then run with `--xlsx <attached file>`.
 
 ### Step 3: Build
 
-- Output file: `/mnt/user-data/outputs/B9_Dashboard_<DD-Mon-YYYY>.xlsx` (today's date, e.g. `B9_Dashboard_03-Dec-2026.xlsx`).
+- Output files: `--output /mnt/user-data/outputs/B9_Dashboard_<DD-Mon-YYYY>.xlsx --html /mnt/user-data/outputs/B9_Dashboard_<DD-Mon-YYYY>.html` (today's date, e.g. `B9_Dashboard_03-Dec-2026`). **Always pass `--html`.**
 - **`--previous`**: if an earlier B9 dashboard exists in this chat, or the user attached one, pass it. The script then lists what changed (newly completed, newly overdue, revised dates, new or removed items).
 - `--today` is normally left out (it defaults to today).
 - The script checks its own output. Only `OUTPUT CHECK PASSED` means the file can be given to the user.
@@ -100,7 +104,8 @@ Source: <sheet name>
 📝 Please check in the sheet   ← only if the script listed points
 - <plain-English point, e.g. "POP, Master Room (2nd floor): end date is before start date">
 
-📥 Download: <link to the Excel>
+📥 Excel (company format): <link to the .xlsx>
+📊 Interactive dashboard: <link to the .html>. Open it in a browser; use the filters at the top, click a floor, workstream or grid cell to filter, and click a column heading to sort.
 ```
 
 Then, in one line: *"Type **/b9 refresh** any time to get the latest."*
