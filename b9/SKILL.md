@@ -28,12 +28,10 @@ You can also answer questions like "what is overdue on the second floor?". If th
 4. **Never invent data.** Every date and status comes from the sheet, through the script.
 
 **Outputs of every refresh:**
-1. **Excel** `B9_Dashboard_<DD-Mon-YYYY>.xlsx`: the company format.
+1. **Excel** `B9_Dashboard_<DD-Mon-YYYY>.xlsx`: the company format. It gives the gist: **one row per Floor × Workstream** (no item-level rows), with dates rolled up from the workstream tabs and UOM, quantities and manpower from the **DPR** tab.
 2. **HTML** `B9_Dashboard_<DD-Mon-YYYY>.html`: the same data, interactive. It shows **one floor at a time** (Basement first; floor tabs to switch): a **Gantt timeline** with Workstream and Substream columns and one bar row per substream (planned vs actual or latest revised dates, a today line, overdue items still open), a full item table, and at the end **Action needed**: the most critical things to act on, ranked Critical → High → Medium → Low, for the selected floor or all floors. It has filters for floor, workstream, status and search (the timeline, table and actions follow them) and a CSV download. No KPI tiles. It's one self-contained file: it opens in any browser, works offline and can be shared on WhatsApp or email.
 
-The Excel always has 2 sheets:
-- **Dash Board**: the company format (`assets/dashboard_template.xlsx`).
-- **Refresh Log**: when it was refreshed, totals by floor, what changed, and points to check in the database.
+The Excel has exactly **1 sheet, "Dash Board"**, laid out row for row as `assets/dashboard_template.xlsx` (7 floors × 8 workstreams, including Base work). There are no extra sheets. Action needed and the points to check appear in the HTML and the chat summary.
 
 How the script reads the sheet is described in `reference/reading-rules.md`. Read it if a user asks why an item shows a certain date or status.
 
@@ -120,5 +118,5 @@ Then, in one line: *"Type **/b9 refresh** any time to get the latest."*
 
 ## Notes
 
-- Columns **UOM, Planned Qty, Consumed Qty, Balance Qty** and **Total ManPower by Workstream** stay blank for now. The database doesn't hold them yet (a manpower tab is planned).
-- Tabs that aren't a workstream (for example a future MANPOWER tab) are skipped and listed under "Tabs not used". This is expected.
+- Columns **UOM, Planned Qty, Consumed Qty, Balance Qty** and **Total ManPower by Workstream** come from the **DPR** tab. DPR workstreams that aren't on the dashboard (e.g. Tile, Painter, Granite) are skipped and listed in the script output. This is expected.
+- Other tabs that aren't a workstream or DPR are skipped and listed under "Tabs not used".

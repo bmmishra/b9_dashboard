@@ -37,7 +37,7 @@ TEAM-GUIDE.md               ← for users
 
 Other choices made during the build (the owner can reverse these):
 - Dates on the dashboard show as `dd-mmm-yy` (01-Oct-26) instead of the template's `mm-dd-yy`, so there's no day/month confusion. This is the only change to the template's look.
-- A second sheet, **Refresh Log**, was added (totals, changes, points to check). The Dash Board sheet itself keeps the template's 15 columns exactly.
+- (Superseded 04-Dec) A Refresh Log sheet existed in v1; it was removed with Excel format v2.
 - An item with dates but no update at all shows "No update in sheet" rather than "OVERDUE". This stops parent rows like Electrical "CONDUIT WORK" from looking overdue.
 - "Overdue" is checked against the day of the refresh.
 
@@ -94,8 +94,29 @@ Other choices made during the build (the owner can reverse these):
 
 It feeds the HTML "Action needed" section (bottom; follows the floor, workstream and search filters, with an All-floors toggle and top 10 / show all), the Excel Refresh Log, and the chat summary. To tune it, edit `BLOCKER_WORDS` or the thresholds in `build_actions()`.
 
+## Excel format v2 (owner's new template, 04-Dec-2026)
+
+- `assets/dashboard_template.xlsx` is now the owner's `b9_new_format.xlsx`: 13 columns, **one row per Floor × Workstream**, with Base work back in. The Substream and Status / Activity columns are gone. The row order comes from the template (`template_rows()`).
+- Roll-up (`summarize()`): start = min; end = max; Rev 1 = max of first revisions; Rev 2 = max of last revisions; Actual = latest actual if all items are completed, else "In Progress".
+- DPR tab (`parse_dpr()`) gives UOM, Planned, Consumed, Balance and Manpower.
+
+Owner's answers:
+
+| # | Question | Answer |
+|---|---|---|
+| 1 | DPR period | All dates |
+| 2 | Manpower | Average per day |
+| 3 | Mixed units | Sqft, else the main unit |
+| 4 | Other DPR workstreams | Skip them |
+| 5 | Actual End | Only when all items are done, else "In Progress" |
+| 6 | Common / Others | Not in the Excel |
+| 7 | Extra sheets | **No extra sheet**: the Refresh Log was removed; Action needed and data checks live in the HTML and the chat |
+
+`--previous` now compares Floor × Workstream rows (newly completed, Rev 2 changed); changes are reported in chat.
+
+Open point: the DPR uses workstream names that are skipped under answer 4: Granite / Granite Stone / Granite Team, Tile, Painter, Window, M.S. Stairs, Febricator, RCN, Housekeeping. The owner may want some mapped (e.g. Granite → Stone): edit `DPR_TO_WS`.
+
 ## Next steps / ideas
 
-- **Manpower tab:** once it's added, extend `parse_tab`/`run` to read it and fill column O (and UOM/Qty if provided). Ask the owner for its columns.
 - Test `/b9 refresh` on claude.ai with the final sheet link and sharing settings, and confirm which data route works there.
 - When the owner gives the new sheet link: `./package.sh "<link>"`, commit `source.json` and `dist/b9.zip`, and re-upload the zip.

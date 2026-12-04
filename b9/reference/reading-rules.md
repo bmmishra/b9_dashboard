@@ -14,8 +14,8 @@
 | POP or FRAMING | POP |
 | WATER | Water proofing |
 
-Other tabs (for example a future MANPOWER tab) are skipped and listed in the Refresh Log.
-"Base work" is not on the dashboard.
+A tab named **DPR** (daily progress report) feeds the UOM, quantity and manpower columns (see below). Other tabs are skipped and listed in the chat summary.
+"Base work" has no schedule tab; on the Excel only its DPR columns fill.
 
 ## Columns in each tab
 
@@ -42,18 +42,42 @@ Other tabs (for example a future MANPOWER tab) are skipped and listed in the Ref
 - **Ranges** like `15/10 - 21/10/2026`: the **last** date is the planned finish.
 - Impossible dates (e.g. 31/11/26) are skipped and listed under "Please check".
 
-## Dashboard columns
+## Excel dashboard: one row per Floor × Workstream
+
+The rows and their order come from the template (7 floors × 8 workstreams: Civil, HVAC, Electrical, Plumber, Stone, Base work, POP, Water proofing). Each row rolls up all items of that workstream on that floor:
 
 | Column | Rule |
 |---|---|
-| Target Start date | Start column |
-| Total days | End − Start (left blank if the end is before the start, and flagged) |
-| Target End Date | Formula `= Start + Total days`; just the End date if there is no start |
-| Revised dt 1 | The **first** planned date written in the review columns that differs from Target End |
-| Revised dt 2 | The **latest** planned date in the review columns (blank if same as Revised dt 1) |
-| Actual End dt | Only when the item is complete. The date written in the "completed" cell (e.g. "Completed on 14.09.2026", "29/9 completed"). Else the date of the review column where "Completed" first appears. Else the date in a "COMPLETED 26/10" remark. |
-| Status / Activity | Line 1: Completed / OVERDUE / In progress / No update. Then the latest entry, any earlier completion note, and Remarks. |
-| UOM, Qty columns, ManPower | Blank (not in the database yet) |
+| Target Start date | **Earliest** item start |
+| Total days | Target End − Target Start |
+| Target End Date | Formula `= Start + Total days`; just the latest end if there is no start |
+| Revised dt 1 | **Latest** of the items' first revisions |
+| Revised dt 2 | **Latest** of the items' last revisions (an item revised once counts that revision as its last) |
+| Actual End dt | If **every** item is completed: the latest actual end (or "Completed" if no dates were given). Otherwise **"In Progress"**. Blank if the floor has no items for that workstream. |
+| UOM | From the DPR: **Sqft** if that floor × workstream has any Sqft rows, else its most common unit |
+| Planned Qty / Consumed Qty | DPR totals over **all dates**, in that unit only (Planned Qty / Completed Qty columns) |
+| Balance Qty | Formula `= Planned − Consumed` |
+| Total ManPower by Workstream | DPR **average per day**: total manpower ÷ number of days that floor × workstream had manpower written |
+
+"Common / Others" items (Staircase, Lift, De-shuttering, …) aren't in the Excel; they are in the HTML.
+Base work has no schedule tab, so only its DPR columns fill.
+
+## DPR tab
+
+- Heading row: the row with "Workstream" and "Manpower". Columns are found by name: Date, Area / Floor, Workstream, Manpower, Planned Qty, Completed Qty, Unit.
+- Rows without a date (blank rows, "DAILY TOTAL MANPOWER") are ignored.
+- Floors are read like the other tabs (GF, FF, SF, TF, "First Floor", Basement, Stilt…). "All areas" rows are skipped.
+- Workstreams: Civil, HVAC, Electrical, Plumber, Stone, Basework / Base work, POP, Waterproofing. **Anything else (Febricator, Tile, RCN, Granite, Painter, Window, Housekeeping…) is skipped** and listed in the chat summary.
+- "-" or blank quantities are not counted. Units are tidied (sft / sq ft → Sqft, Rft → RFT, No → Nos).
+
+## Item-level rules (used for the roll-up and for the HTML)
+
+| Field | Rule |
+|---|---|
+| Target Start / End | Start / End columns of the tab |
+| Revised 1 | The **first** planned date written in the review columns that differs from Target End |
+| Revised 2 | The **latest** planned date in the review columns (blank if same as Revised 1) |
+| Actual End | Only when the item is complete. The date written in the "completed" cell (e.g. "Completed on 14.09.2026", "29/9 completed"). Else the date of the review column where "Completed" first appears. Else the date in a "COMPLETED 26/10" remark. |
 
 ## What counts as "Completed"
 
@@ -84,7 +108,7 @@ Other tabs (for example a future MANPOWER tab) are skipped and listed in the Ref
 | Low | Data problem in the sheet (see "Please check") | Correct that tab and row |
 
 Within each priority, the most days late come first. Completed items never appear.
-The same list appears in the HTML dashboard (bottom), the Excel Refresh Log, and the chat summary.
+The same list appears in the HTML dashboard (bottom) and the chat summary.
 
 ## Status words
 

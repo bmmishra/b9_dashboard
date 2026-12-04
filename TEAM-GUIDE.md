@@ -47,19 +47,25 @@ Tips:
 
 ## What's in the Excel
 
-| Sheet | What it shows |
-|---|---|
-| **Dash Board** | For every floor (Basement, Ground, Stilt, First, Second, Third, Terrace, then Common / Others) and every workstream (Civil, HVAC, Electrical, Plumber, Stone, POP, Water proofing): each item with Target Start, Total days, Target End, Revised dt 1 (first revision), Revised dt 2 (latest revision), Actual End and Status |
-| **Refresh Log** | When it was refreshed, totals per floor, what changed, and **points to check in the database sheet** |
+One sheet, **Dash Board**, to get the gist quickly: **one row per floor and workstream** (Basement → Terrace; Civil, HVAC, Electrical, Plumber, Stone, Base work, POP, Water proofing).
 
-Status words:
+| Column | Shows |
+|---|---|
+| Target Start / Target End | Earliest start and latest end of that workstream on that floor |
+| Revised dt 1 / 2 | Latest first revision / latest last revision |
+| Actual End dt | The finish date when **all** its work is completed, otherwise **In Progress** |
+| UOM, Planned / Consumed / Balance Qty | From the **DPR** tab, total of all days (Sqft where available) |
+| Total ManPower | From the **DPR** tab, average manpower per working day |
+
+Item-by-item detail, the timeline and Action needed are in the HTML dashboard.
+
+Status words in the HTML:
 - **Completed on …**: done.
 - **OVERDUE – was due …**: not done, and the latest planned date has passed.
 - **In progress – due …**: not done, still within the planned date.
 - **No update in sheet**: the item has dates, but nobody has written an update.
 - **Not in schedule**: the sheet has no work for that workstream on that floor.
 
-UOM, quantity and manpower columns are blank for now. They'll be filled once a manpower tab is added to the sheet.
 
 ## For the person who updates the database sheet
 
