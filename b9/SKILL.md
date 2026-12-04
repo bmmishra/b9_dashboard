@@ -100,6 +100,7 @@ Source: <sheet name>
 
 📝 Please check in the sheet   ← only if the script listed points
 - <plain-English point, e.g. "POP, Master Room (2nd floor): end date is before start date">
+- <also any "Revised dt 2 set equal to Revised dt 1" lines: the item's revised date went earlier, possibly a typo>
 
 📥 Excel (company format): <link to the .xlsx>
 📊 Interactive dashboard: <link to the .html>. Open it in a browser; pick a floor from the tabs, use the filters at the top, hover a timeline bar to see its dates, and click a column heading to sort.

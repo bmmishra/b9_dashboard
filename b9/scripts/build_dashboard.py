@@ -609,8 +609,14 @@ def summarize(items, floor, ws_name):
         actual = max(acts) if acts else DONE_NO_DATE
     else:
         actual = IN_PROGRESS
-    return dict(start=start, end=end, days=days, rev1=max(rev1s) if rev1s else None,
-                rev2=max(lasts) if lasts else None, actual=actual, n=len(its),
+    rev1 = max(rev1s) if rev1s else None
+    rev2 = max(lasts) if lasts else None
+    pulled_in = None
+    if rev1 and rev2 and rev2 < rev1:  # Rev 2 is never shown earlier than Rev 1
+        pulled_in = [i for i in its if i.get("rev1") == rev1 and i.get("rev2") and i["rev2"] < rev1]
+        rev2 = rev1
+    return dict(start=start, end=end, days=days, rev1=rev1, rev2=rev2, pulled_in=pulled_in,
+                actual=actual, n=len(its),
                 done=sum(i["state"] == "Completed" for i in its))
 
 
@@ -701,7 +707,7 @@ def parse_dpr(rows, problems):
         q = a["units"].get(unit) if unit else None
         mp_days = [v for v in a["mp"].values() if v > 0]
         out[key] = dict(unit=unit or "", planned=q["plan"] if q else None, consumed=q["done"] if q else None,
-                        manpower=math.ceil(sum(mp_days) / len(mp_days) - 1e-9) if mp_days else None,
+                        manpower=math.ceil(sum(mp_days) - 1e-9) if mp_days else None,
                         mp_days=len(mp_days))
     return out, info
 
@@ -896,6 +902,9 @@ def check_output(path, n_rows):
         for c in range(1, 14):
             if c != 8 and ws.cell(r, c).fill.fill_type:
                 errs.append("row %d col %d should not be coloured" % (r, c))
+        r1, r2 = ws.cell(r, 6).value, ws.cell(r, 7).value
+        if r1 and r2 and r2 < r1:
+            errs.append("row %d Revised dt 2 is earlier than Revised dt 1" % r)
         m = ws.cell(r, 13).value
         if m is not None and m != int(m):
             errs.append("row %d manpower is not a whole number" % r)
@@ -935,6 +944,7 @@ def run(src, out_path, today, previous=None, html_path=None):
     prev = read_previous(previous) if previous else None
     rows = write_workbook(src, items, dpr, out_path)
     changes = diff(prev, rows) if prev is not None else None
+    src["_pulled_in"] = [(r["floor"], r["ws"], r["s"]) for r in rows if r["s"] and r["s"].get("pulled_in")]
     errs = check_output(out_path, len(rows))
     if html_path:
         write_html(src, items, problems, changes, today, html_path)
@@ -970,6 +980,14 @@ def summary_text(src, items, problems, changes, tabs_read, out_path, errs, html_
             "; workstreams not on the dashboard (skipped): " + ", ".join(sorted(di["skipped_ws"])) if di["skipped_ws"] else ""))
     elif di is None:
         lines.append("DPR: no DPR tab found - UOM, quantity and manpower columns left blank.")
+    pulled = src.get("_pulled_in") or []
+    if pulled:
+        lines.append("Revised dt 2 set equal to Revised dt 1 (the latest revision in the sheet is EARLIER than the "
+                     "first revision - please check for a typo):")
+        for floor, wsn, sm in pulled:
+            for i in sm["pulled_in"]:
+                lines.append("  %s %s - %s: revised to %s, later to %s (%s tab, row %d)" % (
+                    floor, wsn, i["item"][:40], fmt(i["rev1"]), fmt(i["rev2"]), i["tab"].strip(), i["row"]))
     ignored = [t for t, w, _ in tabs_read if not w]
     if ignored:
         lines.append("Tabs not used (not a workstream): " + ", ".join(ignored))
@@ -1090,10 +1108,10 @@ def self_test(out=None):
         (any(a["kind"] == "Fix in sheet" for a in src_actions(items)), "actions include sheet fixes"),
         (rowmap[("Basement", "Stone")]["d"]["planned"] == 100 and rowmap[("Basement", "Stone")]["d"]["consumed"] == 90, "DPR Sqft totals"),
         (rowmap[("Basement", "Stone")]["d"]["unit"] == "Sqft", "DPR prefers Sqft"),
-        (rowmap[("Basement", "Stone")]["d"]["manpower"] == 14, "DPR manpower average per day"),
-        (rowmap[("Second floor", "Electrical")]["d"]["unit"] == "RFT" and rowmap[("Second floor", "Electrical")]["d"]["manpower"] == 4, "DPR non-Sqft unit"),
+        (rowmap[("Basement", "Stone")]["d"]["manpower"] == 28, "DPR manpower = total man-days"),
+        (rowmap[("Second floor", "Electrical")]["d"]["unit"] == "RFT" and rowmap[("Second floor", "Electrical")]["d"]["manpower"] == 8, "DPR non-Sqft unit"),
         (rowmap[("Ground floor", "Base work")]["d"]["planned"] == 90, "Base work from DPR"),
-        (rowmap[("Ground floor", "Base work")]["d"]["manpower"] == 5, "manpower rounded up (4.5 -> 5)"),
+        (rowmap[("Ground floor", "Base work")]["d"]["manpower"] == 9, "manpower summed over days"),
         (b_summ_done_no_date(), "Completed(Date not mentioned) when all done without dates"),
         (rowmap[("Ground floor", "HVAC")]["s"]["actual"] == IN_PROGRESS, "In Progress when not all done"),
         (rowmap[("Ground floor", "Water proofing")]["s"]["actual"] == dt.date(2026, 10, 27), "actual end when all done"),

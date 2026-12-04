@@ -105,12 +105,14 @@ Owner's answers:
 | # | Question | Answer |
 |---|---|---|
 | 1 | DPR period | All dates |
-| 2 | Manpower | Average per day |
+| 2 | Manpower | ~~Average per day~~ → changed 04-Dec to **total man-days** (sum over all dates) |
 | 3 | Mixed units | Sqft, else the main unit |
 | 4 | Other DPR workstreams | Skip them |
 | 5 | Actual End | Only when all items are done, else "In Progress" |
 | 6 | Common / Others | Not in the Excel |
 | 7 | Extra sheets | **No extra sheet**: the Refresh Log was removed; Action needed and data checks live in the HTML and the chat |
+
+Follow-up 2 (04-Dec): Rev 2 is never earlier than Rev 1 (`summarize()` lifts it to Rev 1 and lists the item via `src['_pulled_in']` in the chat summary; only Basement Civil 'Sand Filling, PCC, RCC' 12-Nov → 30-Oct on the current sheet). Manpower = total man-days.
 
 Follow-up (04-Dec): manpower is rounded **up** (`math.ceil`); all-completed with no dates shows `Completed(Date not mentioned)`; the Actual End cell alone is filled light yellow (In Progress, FFF2CC) or light green (completed, E2EFDA). `check_output` verifies all three.
 
