@@ -112,6 +112,8 @@ Owner's answers:
 | 6 | Common / Others | Not in the Excel |
 | 7 | Extra sheets | **No extra sheet**: the Refresh Log was removed; Action needed and data checks live in the HTML and the chat |
 
+Follow-up (04-Dec): manpower is rounded **up** (`math.ceil`); all-completed with no dates shows `Completed(Date not mentioned)`; the Actual End cell alone is filled light yellow (In Progress, FFF2CC) or light green (completed, E2EFDA). `check_output` verifies all three.
+
 `--previous` now compares Floor × Workstream rows (newly completed, Rev 2 changed); changes are reported in chat.
 
 Open point: the DPR uses workstream names that are skipped under answer 4: Granite / Granite Stone / Granite Team, Tile, Painter, Window, M.S. Stairs, Febricator, RCN, Housekeeping. The owner may want some mapped (e.g. Granite → Stone): edit `DPR_TO_WS`.

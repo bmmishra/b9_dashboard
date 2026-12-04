@@ -53,11 +53,11 @@ The rows and their order come from the template (7 floors × 8 workstreams: Civi
 | Target End Date | Formula `= Start + Total days`; just the latest end if there is no start |
 | Revised dt 1 | **Latest** of the items' first revisions |
 | Revised dt 2 | **Latest** of the items' last revisions (an item revised once counts that revision as its last) |
-| Actual End dt | If **every** item is completed: the latest actual end (or "Completed" if no dates were given). Otherwise **"In Progress"**. Blank if the floor has no items for that workstream. |
+| Actual End dt | If **every** item is completed: the latest actual end (or **"Completed(Date not mentioned)"** if no dates were given), cell coloured **light green**. Otherwise **"In Progress"**, cell coloured **light yellow**. Blank and uncoloured if the floor has no items for that workstream. Only this cell is coloured, not the row. |
 | UOM | From the DPR: **Sqft** if that floor × workstream has any Sqft rows, else its most common unit |
 | Planned Qty / Consumed Qty | DPR totals over **all dates**, in that unit only (Planned Qty / Completed Qty columns) |
 | Balance Qty | Formula `= Planned − Consumed` |
-| Total ManPower by Workstream | DPR **average per day**: total manpower ÷ number of days that floor × workstream had manpower written |
+| Total ManPower by Workstream | DPR **average per day**: total manpower ÷ number of days that floor × workstream had manpower written, **rounded up** to a whole number (4.2 → 5) |
 
 "Common / Others" items (Staircase, Lift, De-shuttering, …) aren't in the Excel; they are in the HTML.
 Base work has no schedule tab, so only its DPR columns fill.

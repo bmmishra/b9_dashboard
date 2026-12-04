@@ -53,9 +53,9 @@ One sheet, **Dash Board**, to get the gist quickly: **one row per floor and work
 |---|---|
 | Target Start / Target End | Earliest start and latest end of that workstream on that floor |
 | Revised dt 1 / 2 | Latest first revision / latest last revision |
-| Actual End dt | The finish date when **all** its work is completed, otherwise **In Progress** |
+| Actual End dt | The finish date when **all** its work is completed (green cell), or "Completed(Date not mentioned)" if the sheet gives no date; otherwise **In Progress** (yellow cell) |
 | UOM, Planned / Consumed / Balance Qty | From the **DPR** tab, total of all days (Sqft where available) |
-| Total ManPower | From the **DPR** tab, average manpower per working day |
+| Total ManPower | From the **DPR** tab, average manpower per working day, rounded up to a whole number |
 
 Item-by-item detail, the timeline and Action needed are in the HTML dashboard.
 

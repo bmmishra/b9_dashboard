@@ -23,6 +23,7 @@ Only this script may create the dashboard, so the format never changes.
 """
 import argparse
 import datetime as dt
+import math
 import json
 import os
 import re
@@ -32,7 +33,7 @@ import urllib.request
 
 try:
     import openpyxl
-    from openpyxl.styles import Alignment, Font
+    from openpyxl.styles import Alignment, Font, PatternFill
 except ImportError:  # pragma: no cover
     sys.stdout.write("SETUP PROBLEM: the openpyxl package is missing. Run: pip install openpyxl\n")
     sys.exit(2)
@@ -48,6 +49,9 @@ HEADERS = [
 ]
 DASH_SHEET = "Dash Board"
 IN_PROGRESS = "In Progress"
+DONE_NO_DATE = "Completed(Date not mentioned)"
+FILL_PROGRESS = "FFF2CC"  # light yellow
+FILL_DONE = "E2EFDA"      # light green
 DATE_FMT = "dd-mmm-yy"          # unambiguous on screen (01-Oct-26)
 
 FLOORS = ["Basement", "Ground floor", "Stilt floor", "First floor",
@@ -580,6 +584,15 @@ def template_rows():
     return out
 
 
+def b_summ_done_no_date():
+    it = dict(floor="Basement", workstream="HVAC", state="Completed",
+              actual=None)
+    try:
+        return summarize([it], "Basement", "HVAC")["actual"] == DONE_NO_DATE
+    except Exception:
+        return False
+
+
 def summarize(items, floor, ws_name):
     """Roll the items of one floor x workstream up into one dashboard row."""
     its = [i for i in items if not i.get("note") and i["floor"] == floor and i["workstream"] == ws_name]
@@ -593,7 +606,7 @@ def summarize(items, floor, ws_name):
     days = (end - start).days if start and end and end >= start else None
     if all(i["state"] == "Completed" for i in its):
         acts = [i["actual"] for i in its if i.get("actual")]
-        actual = max(acts) if acts else "Completed"
+        actual = max(acts) if acts else DONE_NO_DATE
     else:
         actual = IN_PROGRESS
     return dict(start=start, end=end, days=days, rev1=max(rev1s) if rev1s else None,
@@ -688,7 +701,7 @@ def parse_dpr(rows, problems):
         q = a["units"].get(unit) if unit else None
         mp_days = [v for v in a["mp"].values() if v > 0]
         out[key] = dict(unit=unit or "", planned=q["plan"] if q else None, consumed=q["done"] if q else None,
-                        manpower=round(sum(mp_days) / len(mp_days), 1) if mp_days else None,
+                        manpower=math.ceil(sum(mp_days) / len(mp_days) - 1e-9) if mp_days else None,
                         mp_days=len(mp_days))
     return out, info
 
@@ -744,8 +757,20 @@ def write_workbook(src, items, dpr, out_path):
             cell = ws.cell(i, c)
             cell.font = body_font
             cell.alignment = Alignment(vertical="top")
+        if summ:
+            colour = FILL_PROGRESS if summ["actual"] == IN_PROGRESS else FILL_DONE
+            ws.cell(i, 8).fill = PatternFill("solid", start_color=colour, end_color=colour)
     for col in "CEFGH":
         ws.column_dimensions[col].width = max(ws.column_dimensions[col].width or 0, 11.5)
+    for key, dim in list(ws.column_dimensions.items()):  # the template groups columns (E:H); split them so H can be widened
+        lo, hi = dim.min, dim.max
+        if lo and hi and hi > lo:
+            dim.max = lo
+            for c in range(lo + 1, hi + 1):
+                L = openpyxl.utils.get_column_letter(c)
+                if L not in ws.column_dimensions or ws.column_dimensions[L].min != c:
+                    ws.column_dimensions[L].width = dim.width
+    ws.column_dimensions["H"].width = max(ws.column_dimensions["H"].width or 0, 27)
     wb.active = 0
     wb.save(out_path)
     return rows
@@ -862,8 +887,18 @@ def check_output(path, n_rows):
             if v is not None and not isinstance(v, (dt.date, dt.datetime)):
                 errs.append("row %d col %d is not a date" % (r, c))
         h = ws.cell(r, 8).value
-        if h is not None and not isinstance(h, (dt.date, dt.datetime)) and h not in (IN_PROGRESS, "Completed"):
+        if h is not None and not isinstance(h, (dt.date, dt.datetime)) and h not in (IN_PROGRESS, DONE_NO_DATE):
             errs.append("row %d Actual End is '%s'" % (r, h))
+        if h is not None:
+            want = FILL_PROGRESS if h == IN_PROGRESS else FILL_DONE
+            if (ws.cell(r, 8).fill.start_color.rgb or "")[-6:] != want:
+                errs.append("row %d Actual End colour is wrong" % r)
+        for c in range(1, 14):
+            if c != 8 and ws.cell(r, c).fill.fill_type:
+                errs.append("row %d col %d should not be coloured" % (r, c))
+        m = ws.cell(r, 13).value
+        if m is not None and m != int(m):
+            errs.append("row %d manpower is not a whole number" % r)
         e = ws.cell(r, 5).value
         if isinstance(e, str) and e != "=C%d+D%d" % (r, r):
             errs.append("row %d Target End formula is wrong" % r)
@@ -1018,6 +1053,7 @@ def self_test_source():
             ["03-Nov-26", "GF", "Kitchen", "Basework", "Alu cutting", "4", "90", "80", "Sqft"],
             ["03-Nov-26", "Second Floor", "Pantry", "Electrical", "Wiring", "5", "100", "90", "RFT"],
             ["", "", "", "", "DAILY TOTAL MANPOWER", "22"],
+            ["04-Nov-26", "GF", "Kitchen", "Basework", "Alu fixing", "5", "", "", "Sqft"],
         ],
     }}
 
@@ -1054,9 +1090,11 @@ def self_test(out=None):
         (any(a["kind"] == "Fix in sheet" for a in src_actions(items)), "actions include sheet fixes"),
         (rowmap[("Basement", "Stone")]["d"]["planned"] == 100 and rowmap[("Basement", "Stone")]["d"]["consumed"] == 90, "DPR Sqft totals"),
         (rowmap[("Basement", "Stone")]["d"]["unit"] == "Sqft", "DPR prefers Sqft"),
-        (rowmap[("Basement", "Stone")]["d"]["manpower"] == 14.0, "DPR manpower average per day"),
-        (rowmap[("Second floor", "Electrical")]["d"]["unit"] == "RFT" and rowmap[("Second floor", "Electrical")]["d"]["manpower"] == 4.0, "DPR non-Sqft unit"),
+        (rowmap[("Basement", "Stone")]["d"]["manpower"] == 14, "DPR manpower average per day"),
+        (rowmap[("Second floor", "Electrical")]["d"]["unit"] == "RFT" and rowmap[("Second floor", "Electrical")]["d"]["manpower"] == 4, "DPR non-Sqft unit"),
         (rowmap[("Ground floor", "Base work")]["d"]["planned"] == 90, "Base work from DPR"),
+        (rowmap[("Ground floor", "Base work")]["d"]["manpower"] == 5, "manpower rounded up (4.5 -> 5)"),
+        (b_summ_done_no_date(), "Completed(Date not mentioned) when all done without dates"),
         (rowmap[("Ground floor", "HVAC")]["s"]["actual"] == IN_PROGRESS, "In Progress when not all done"),
         (rowmap[("Ground floor", "Water proofing")]["s"]["actual"] == dt.date(2026, 10, 27), "actual end when all done"),
         (rowmap[("Civil" and "Third floor", "Civil")]["s"]["actual"] == dt.date(2026, 10, 26), "civil third floor done"),
