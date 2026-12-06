@@ -10,7 +10,7 @@ PROJECT FILES (use them, never re-create them):
 - dashboard_template.html      interactive dashboard page
 - reading-rules.md             how the sheet is read (use it to explain any figure)
 
-WHEN THE USER SAYS "/b9 refresh", "b9", "refresh" or "update the dashboard":
+WORKFLOW - whenever the user asks for the B9 dashboard, a refresh, an update or the latest status:
 1. Get the sheet as an .xlsx file, trying in this order and stopping at the first that works:
    a. In code execution: python3 build_dashboard.py --fetch "<database link>" ... (works only if the sheet is shared "Anyone with the link" and the sandbox has internet).
    b. If you can get the Google Sheet as an .xlsx file through Google Drive, save it and use --xlsx <file>.

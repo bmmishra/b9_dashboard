@@ -18,7 +18,7 @@ so the Excel format stays the same.
 
 ## First test (do this before giving it to the team)
 
-Type `/b9 refresh`, attach the sheet downloaded as .xlsx, and check:
+Write "Make the latest B9 dashboard", attach the sheet downloaded as .xlsx, and check:
 - Grok **ran** the script (its answer mentions "OUTPUT CHECK PASSED"),
 - you get a downloadable `.xlsx` and `.html`,
 - the Excel matches the one from claude.ai.
