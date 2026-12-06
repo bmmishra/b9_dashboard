@@ -34,3 +34,21 @@ rm -f dist/b9.zip
 mv "$TMP/b9.zip" dist/b9.zip
 echo "Built dist/b9.zip (self-test passed)"
 unzip -l dist/b9.zip
+
+# Grok version: flat files + instructions (see grok/README.md). Keeps the same sheet link.
+URL="$(python3 -c "import json;print(json.load(open('b9/reference/source.json'))['sheet_url'])")"
+python3 - grok/GROK-INSTRUCTIONS.txt "$URL" <<'PY'
+import re, sys
+p, url = sys.argv[1], sys.argv[2]
+s = open(p).read()
+s = re.sub(r"https://docs\.google\.com/spreadsheets/\S+", url, s)
+open(p, "w").write(s)
+PY
+G="$(mktemp -d)"
+cp b9/scripts/build_dashboard.py b9/assets/dashboard_template.xlsx b9/assets/dashboard_template.html \
+   b9/reference/reading-rules.md grok/GROK-INSTRUCTIONS.txt grok/README.md "$G/"
+(cd "$G" && python3 build_dashboard.py --self-test --output "$G/t.xlsx" >/dev/null && rm -f t.xlsx t.html && rm -rf __pycache__)
+rm -f dist/b9_grok.zip
+(cd "$G" && zip -q ../b9_grok.zip ./* && mv ../b9_grok.zip "$OLDPWD/dist/b9_grok.zip")
+rm -rf "$G"
+echo "Built dist/b9_grok.zip (flat files for a Grok Project; self-test passed)"

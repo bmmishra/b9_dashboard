@@ -4,3 +4,4 @@ dist/*
 __pycache__/
 *.pyc
 tests/private/
+!dist/b9_grok.zip

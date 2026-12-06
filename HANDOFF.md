@@ -124,3 +124,4 @@ Open point: the DPR uses workstream names that are skipped under answer 4: Grani
 
 - Test `/b9 refresh` on claude.ai with the final sheet link and sharing settings, and confirm which data route works there.
 - When the owner gives the new sheet link: `./package.sh "<link>"`, commit `source.json` and `dist/b9.zip`, and re-upload the zip.
+- Grok version: `grok/` (instructions + setup); `dist/b9_grok.zip` is built by package.sh. The script finds its templates next to itself when uploaded without folders (`_asset()`).

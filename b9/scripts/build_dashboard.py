@@ -39,8 +39,20 @@ except ImportError:  # pragma: no cover
     sys.exit(2)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-TEMPLATE = os.path.join(HERE, "..", "assets", "dashboard_template.xlsx")
-HTML_TEMPLATE = os.path.join(HERE, "..", "assets", "dashboard_template.html")
+
+
+def _asset(name):
+    """Find a template: skill layout (../assets) first, else next to the script or in the current
+    folder (for chat tools such as Grok where the files are uploaded without folders)."""
+    for d in (os.path.join(HERE, "..", "assets"), HERE, os.getcwd(), "/mnt/data", "/mnt/user-data"):
+        f = os.path.join(d, name)
+        if os.path.exists(f):
+            return f
+    return os.path.join(HERE, "..", "assets", name)
+
+
+TEMPLATE = _asset("dashboard_template.xlsx")
+HTML_TEMPLATE = _asset("dashboard_template.html")
 
 HEADERS = [
     "Floor Name", "Workstream", "Target Start date", "Total days for work completion",
