@@ -121,6 +121,6 @@ Then, in one line: *"Type **/b9 refresh** any time to get the latest."*
 ## Notes
 
 - Columns **UOM, Planned Qty, Consumed Qty, Balance Qty** and **Total ManPower by Workstream** come from the **DPR** tab. DPR workstreams that aren't on the dashboard (e.g. Tile, Painter, Granite) are skipped and listed in the script output. This is expected.
-- For **Stone, Base work, POP and Water proofing** the **SCOPE** tab gives the total quantity: Planned Qty = SCOPE total, Consumed Qty = done before + DPR since, plus **% Complete** and **Expected Finish** columns, and a Quantity progress card in the HTML. Stone RFT is converted at 6 inches (0.5 Sqft per RFT) for skirting/patti/edge/wall stone; groove, fluting and cutting are shown separately. Rules in `reference/reading-rules.md`.
+- For **Stone, Base work, POP and Water proofing** the **SCOPE** tab gives the total quantity: Planned Qty = SCOPE total, Consumed Qty = done before + DPR since (no extra Excel columns), and a Quantity progress card in the HTML (Floor, Workstream, Planned, Completed, Remaining, % completed). Stone RFT is converted at 6 inches (0.5 Sqft per RFT) for skirting/patti/edge/wall stone; groove, fluting and cutting are not counted. Rules in `reference/reading-rules.md`.
 - The **VENDORS** tab is never read. Never show vendor names or phone numbers.
 - Other tabs that aren't a workstream, DPR or SCOPE are skipped and listed under "Tabs not used".

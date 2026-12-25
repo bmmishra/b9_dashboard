@@ -124,7 +124,7 @@ table.acts{min-width:860px}
 .acts td.act{min-width:240px;font-weight:600}
 .acts td.where .m{display:block;color:var(--ink-3);font-size:12px}
 .section{margin-bottom:16px}
-table.qty{min-width:860px}
+table.qty{min-width:640px}
 .qty td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .qty th.n{text-align:right}
 .qbar{display:flex;align-items:center;gap:8px;min-width:150px}
@@ -132,7 +132,6 @@ table.qty{min-width:860px}
 .qbar .fl{height:100%;border-radius:4px}
 .qbar b{font-size:12px;font-variant-numeric:tabular-nums;min-width:38px;text-align:right}
 .qty tr.sum td{font-weight:650;border-top:2px solid var(--ink-3)}
-.q-note{font-size:12px;color:var(--ink-2);margin-top:8px;line-height:1.6}
 .foot{font-size:12px;color:var(--ink-3);margin-top:24px}
 @media print{.filters{position:static}.t-wrap{max-height:none;overflow:visible}}
 </style>
@@ -180,7 +179,6 @@ table.qty{min-width:860px}
       <label class="chk"><input type="checkbox" id="q-all"> All floors</label>
     </div>
     <div class="t-wrap" style="max-height:none"><table class="items qty" id="qty"></table></div>
-    <div class="q-note" id="q-note"></div>
   </div>
 
   <div class="card section">
@@ -372,7 +370,6 @@ $('a-more').onclick=()=>{showAllActs=!showAllActs;actions();};
 
 // ---------- quantity progress (SCOPE tab + DPR) ----------
 const nf = v => v==null ? '' : Number(v).toLocaleString('en-IN',{maximumFractionDigits:1});
-const finTxt = f => f && /^\d{4}-/.test(f) ? fmtD(f) : (f||'');
 const balCell = r => r.balance<0 ? el('td',{class:'n',title:'Done is more than the SCOPE total: check the SCOPE tab or the DPR'},'0 ',el('span',{style:'color:var(--warn-ink);font-size:11px'},`(+${nf(-r.balance)} over)`)) : el('td',{class:'n'},nf(r.balance));
 function qbar(p){ const v=p==null?0:Math.round(100*p); const done=v>=100;
   return el('div',{class:'qbar',role:'img','aria-label':v+'% done'},
@@ -380,40 +377,20 @@ function qbar(p){ const v=p==null?0:Math.round(100*p); const done=v>=100;
     el('b',{style:done?'color:var(--done-ink)':''},v+'%')); }
 function qty(){
   const Q=D.scope, card=$('qty-card');
-  if(!Q||!Q.parts.length){ card.style.display='none'; return; }
+  if(!Q||!Q.rollup.length){ card.style.display='none'; return; }
   card.style.display='';
   const all=$('q-all').checked;
   $('q-floor').textContent=all?'All floors':F.floor;
-  const keep=r=>(!F.ws||r.ws===F.ws);
+  const rows=Q.rollup.filter(r=>(all||r.floor===F.floor)&&(!F.ws||r.ws===F.ws));
   const t=$('qty'); t.innerHTML='';
-  const H=all?['Floor','Workstream','Total','Done','Balance','Progress','Expected finish','Planned date']
-             :['Workstream','Part','Unit','Total','Done before '+fmtD(Q.base),'DPR since','Done','Balance','Progress','Expected finish'];
-  const numH=new Set(['Total','Done','Balance','DPR since','Done before '+fmtD(Q.base)]);
-  t.append(el('thead',null,el('tr',null,...H.map(h=>el('th',{scope:'col',class:numH.has(h)?'n':null,style:'cursor:default'},h)))));
+  const H=['Floor','Workstream','Planned','Completed','Remaining','% completed'];
+  t.append(el('thead',null,el('tr',null,...H.map((h,k)=>el('th',{scope:'col',class:k>=2&&k<=4?'n':null,style:'cursor:default'},h)))));
   const body=el('tbody');
-  const finCell=r=>el('td',{class:'dt',style:r.late?'color:var(--late-ink);font-weight:600':''},finTxt(r.finish),r.late?' ⚠':'');
-  let rows;
-  if(all){
-    rows=Q.rollup.filter(keep);
-    rows.forEach(r=>body.append(el('tr',null,el('td',null,r.floor),el('td',null,r.ws),
-      el('td',{class:'n'},nf(r.total)),el('td',{class:'n'},nf(r.done)),balCell(r),
-      el('td',null,qbar(r.pct)),finCell(r),el('td',{class:'dt'},fmtD(r.planned)))));
-  } else {
-    rows=Q.parts.filter(r=>r.floor===F.floor&&keep(r));
-    rows.forEach(r=>body.append(el('tr',null,el('td',null,r.ws),el('td',null,r.part||'–'),el('td',null,r.unit),
-      el('td',{class:'n'},nf(r.total)),el('td',{class:'n'},nf(r.before)),el('td',{class:'n'},nf(r.dpr)),
-      el('td',{class:'n'},nf(r.done)),balCell(r),el('td',null,qbar(r.pct)),finCell(r))));
-  }
-  if(!rows.length) body.append(el('tr',null,el('td',{colspan:String(H.length),class:'muted'},'No quantity scope for this selection (only Stone, Base work, POP, Water proofing and MS Lintel have a scope).')));
+  rows.forEach(r=>body.append(el('tr',null,el('td',null,r.floor),el('td',null,r.ws),
+    el('td',{class:'n'},nf(r.total)),el('td',{class:'n'},nf(r.done)),balCell(r),el('td',null,qbar(r.pct)))));
+  if(!rows.length) body.append(el('tr',null,el('td',{colspan:'6',class:'muted'},'No quantity for this selection (only Stone, Base work, POP and Water proofing have quantities, in sqft).')));
   t.append(body);
   $('q-count').textContent=`(${rows.length})`;
-  const fin=all?Object.entries(Q.finishing):Object.entries(Q.finishing).filter(([f])=>f===F.floor);
-  const note=$('q-note'); note.innerHTML='';
-  note.append(`Done = SCOPE "done before ${fmtD(Q.base)}" + DPR completed quantity up to ${fmtD(Q.last)}. `,
-    `Stone skirting, patti, edge and wall stone in RFT count as ${Q.width_ft} sqft per RFT (${Math.round(Q.width_ft*12)}-inch width). `,
-    `Expected finish = balance ÷ average daily output in the last ${Q.window} days of the DPR; ⚠ = after the planned date.`);
-  if(Q.stale_days>3) note.append(el('div',{style:'color:var(--late-ink);font-weight:600'},`DPR last entry ${fmtD(Q.last)} (${Q.stale_days} days ago): "No recent work" and finish dates are as of that date.`));
-  if(fin.length && (!F.ws||F.ws==='Stone')) note.append(el('div',null,'Stone finishing work (groove, fluting, cutting, not in %): '+fin.map(([f,v])=>`${all?f+' ':''}${nf(v)} RFT`).join(', ')));
 }
 $('q-all').onchange=()=>qty();
 

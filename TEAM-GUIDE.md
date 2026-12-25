@@ -56,9 +56,8 @@ One sheet, **Dash Board**, to get the gist quickly: **one row per floor and work
 | Actual End dt | The finish date when **all** its work is completed (green cell), or "Completed(Date not mentioned)" if the sheet gives no date; otherwise **In Progress** (yellow cell) |
 | UOM, Planned / Consumed / Balance Qty | From the **DPR** tab, total of all days (Sqft where available) |
 | Total ManPower | From the **DPR** tab, total man-days (manpower added up over all days) |
-| % Complete, Expected Finish | Stone, Base work, POP, Water proofing only: quantity done against the **SCOPE** tab total, and when it will finish at the pace of the last 14 days of the DPR (red = after the planned date) |
 
-For Stone, Base work, POP and Water proofing the Planned Qty is the full scope from the **SCOPE** tab and Consumed Qty is the work done before 2 Nov plus the DPR since. Stone in running feet (skirting, patti, edge, wall stone) is counted as 6 inches wide (1 RFT = 0.5 Sqft); groove, fluting and cutting are shown separately in the HTML.
+For Stone, Base work, POP and Water proofing the Planned Qty is the full scope from the **SCOPE** tab and Consumed Qty is the work done before 2 Nov plus the DPR since. Stone in running feet (skirting, patti, edge, wall stone) is counted as 6 inches wide (1 RFT = 0.5 Sqft); groove, fluting and cutting are not counted. The HTML has a **Quantity progress** table: Floor, Workstream, Planned, Completed, Remaining, % completed.
 
 Item-by-item detail, the timeline and Action needed are in the HTML dashboard.
 

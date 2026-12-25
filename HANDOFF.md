@@ -127,7 +127,7 @@ The owner added a **SCOPE** tab (from DPR_LIST, status before 02-Nov-26) and a *
 - `parse_scope()` reads SCOPE; `parse_dpr()` now also keeps each DPR row (`info["rows"]`); `classify_dpr()` decides how a row counts; `scope_progress()` → per part; `scope_rollup()` → per floor × workstream (Sqft parts added).
 - Settings: `STONE_RFT_WIDTH_FT = 0.5` (owner: assume 6-inch width), `RATE_WINDOW_DAYS = 14`, `IDLE_DAYS = 7`.
 - Owner's decisions: convert stone RFT only for skirting / patti / edge / wall stone; groove, fluting, cutting stay a separate "finishing work (RFT)" line; width is one setting.
-- Excel gets columns N "% Complete" and O "Expected Finish" after the 13 template columns (`EXTRA_HEADERS`); `check_output` checks them.
+- Follow-up (25-Dec): owner removed the Excel columns % Complete / Expected Finish and the notes under the HTML card. The HTML card shows only Floor, Workstream, Planned, Completed, Remaining, % completed. **Target End and Balance Qty are now written as values, not formulas**, because openpyxl saves formulas without results and the owner's viewer showed them blank; `check_output` checks E = C + D and L = J − K.
 - HTML: "Quantity progress" card; `scope_actions()` adds "Slow progress" / "No progress" (High) actions.
 - `is_copy_tab()`: tabs like "Copy of DPR" or "CIVIL (2)" are ignored; with several DPR tabs the one named "DPR" (else the one with most entries) is used.
 

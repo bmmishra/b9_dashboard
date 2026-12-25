@@ -59,7 +59,6 @@ HEADERS = [
     "Target End Date", "Revised  dt 1", "Revised  dt 2", "Actual End dt", "UOM",
     "Planned Qty", "Consumed Qty", "Balance Qty", "Total ManPower by Workstream",
 ]
-EXTRA_HEADERS = ["% Complete", "Expected Finish"]  # added after the template's 13 columns (SCOPE tab)
 DASH_SHEET = "Dash Board"
 FILL_LATE = "FFC7CE"      # light red: expected finish after the planned date
 STONE_RFT_WIDTH_FT = 0.5  # 6-inch strips: 1 RFT of skirting / patti / edge / wall stone = 0.5 Sqft
@@ -944,11 +943,6 @@ def write_workbook(src, items, dpr, out_path):
     for c, h in enumerate(HEADERS, 1):
         if clean(ws.cell(1, c).value) != clean(h):
             raise RuntimeError("Template header changed at column %d" % c)
-    from copy import copy
-    for k, h in enumerate(EXTRA_HEADERS):
-        c = ws.cell(1, len(HEADERS) + 1 + k, h)
-        m = ws.cell(1, len(HEADERS))
-        c.font, c.fill, c.border, c.alignment = copy(m.font), copy(m.fill), copy(m.border), copy(m.alignment)
     agg = src.get("_scope_rollup") or {}
     layout = template_rows()
     for r in range(ws.max_row, 1, -1):
@@ -967,7 +961,8 @@ def write_workbook(src, items, dpr, out_path):
                 ws.cell(i, 3, summ["start"]).number_format = DATE_FMT
             if summ["days"] is not None:
                 ws.cell(i, 4, summ["days"])
-                ws.cell(i, 5, "=C%d+D%d" % (i, i)).number_format = DATE_FMT
+                # plain values, not formulas: phone and web previews don't calculate formulas
+                ws.cell(i, 5, summ["start"] + dt.timedelta(days=summ["days"])).number_format = DATE_FMT
             elif summ["end"]:
                 ws.cell(i, 5, summ["end"]).number_format = DATE_FMT
             if summ["rev1"]:
@@ -982,18 +977,7 @@ def write_workbook(src, items, dpr, out_path):
             ws.cell(i, 9, "Sqft")
             ws.cell(i, 10, round(q["total"], 2))
             ws.cell(i, 11, round(q["done"], 2))
-            ws.cell(i, 12, "=J%d-K%d" % (i, i))
-            ws.cell(i, 14, '=IF(J%d>0,K%d/J%d,"")' % (i, i, i)).number_format = "0%"
-            fin = q["finish"]
-            if isinstance(fin, dt.date):
-                ws.cell(i, 15, fin).number_format = DATE_FMT
-            else:
-                ws.cell(i, 15, fin)
-            if q["pct"] is not None and q["pct"] >= 0.9999:
-                ws.cell(i, 14).fill = PatternFill("solid", start_color=FILL_DONE, end_color=FILL_DONE)
-            plan = planned_date(summ)
-            if plan and ((isinstance(fin, dt.date) and fin > plan) or fin == SLOW_TEXT):
-                ws.cell(i, 15).fill = PatternFill("solid", start_color=FILL_LATE, end_color=FILL_LATE)
+            ws.cell(i, 12, round(q["total"] - q["done"], 2))
             if d and d["manpower"] is not None:
                 ws.cell(i, 13, d["manpower"])
         elif d:
@@ -1004,10 +988,10 @@ def write_workbook(src, items, dpr, out_path):
             if d["consumed"] is not None:
                 ws.cell(i, 11, d["consumed"])
             if d["planned"] is not None and d["consumed"] is not None:
-                ws.cell(i, 12, "=J%d-K%d" % (i, i))
+                ws.cell(i, 12, round(d["planned"] - d["consumed"], 2))
             if d["manpower"] is not None:
                 ws.cell(i, 13, d["manpower"])
-        for c in range(1, 16):
+        for c in range(1, 14):
             cell = ws.cell(i, c)
             cell.font = body_font
             cell.alignment = Alignment(vertical="top")
@@ -1025,8 +1009,6 @@ def write_workbook(src, items, dpr, out_path):
                 if L not in ws.column_dimensions or ws.column_dimensions[L].min != c:
                     ws.column_dimensions[L].width = dim.width
     ws.column_dimensions["H"].width = max(ws.column_dimensions["H"].width or 0, 27)
-    ws.column_dimensions["N"].width = 11
-    ws.column_dimensions["O"].width = 15
     wb.active = 0
     wb.save(out_path)
     return rows
@@ -1150,7 +1132,7 @@ def check_output(path, n_rows):
     if wb.sheetnames != [DASH_SHEET]:
         errs.append("sheets are %s" % wb.sheetnames)
     ws = wb[DASH_SHEET]
-    want_h = HEADERS + EXTRA_HEADERS
+    want_h = HEADERS
     got = [clean(ws.cell(1, c).value) for c in range(1, len(want_h) + 1)]
     if got != [clean(h) for h in want_h] or ws.max_column > len(want_h):
         errs.append("header row differs from the company format")
@@ -1173,16 +1155,8 @@ def check_output(path, n_rows):
             want = FILL_PROGRESS if h == IN_PROGRESS else FILL_DONE
             if (ws.cell(r, 8).fill.start_color.rgb or "")[-6:] != want:
                 errs.append("row %d Actual End colour is wrong" % r)
-        n_ = ws.cell(r, 14).value
-        if n_ is not None and n_ != '=IF(J%d>0,K%d/J%d,"")' % (r, r, r):
-            errs.append("row %d %% Complete formula is wrong" % r)
-        o_ = ws.cell(r, 15).value
-        if o_ is not None and not isinstance(o_, (dt.date, dt.datetime)) and o_ not in (DONE_TEXT, NO_RECENT_WORK, SLOW_TEXT):
-            errs.append("row %d Expected Finish is '%s'" % (r, o_))
-        if (n_ is None) != (o_ is None):
-            errs.append("row %d has only one of %% Complete / Expected Finish" % r)
-        for c in range(1, 16):
-            if c not in (8, 14, 15) and ws.cell(r, c).fill.fill_type:
+        for c in range(1, 14):
+            if c != 8 and ws.cell(r, c).fill.fill_type:
                 errs.append("row %d col %d should not be coloured" % (r, c))
         r1, r2 = ws.cell(r, 6).value, ws.cell(r, 7).value
         if r1 and r2 and r2 < r1:
@@ -1190,12 +1164,16 @@ def check_output(path, n_rows):
         m = ws.cell(r, 13).value
         if m is not None and m != int(m):
             errs.append("row %d manpower is not a whole number" % r)
-        e = ws.cell(r, 5).value
-        if isinstance(e, str) and e != "=C%d+D%d" % (r, r):
-            errs.append("row %d Target End formula is wrong" % r)
-        l_ = ws.cell(r, 12).value
-        if isinstance(l_, str) and l_ != "=J%d-K%d" % (r, r):
-            errs.append("row %d Balance formula is wrong" % r)
+        c_, d_, e = ws.cell(r, 3).value, ws.cell(r, 4).value, ws.cell(r, 5).value
+        if isinstance(e, str):
+            errs.append("row %d Target End is a formula (must be a value)" % r)
+        elif c_ and d_ is not None and (e is None or (e - c_).days != d_):
+            errs.append("row %d Target End is not Start + Total days" % r)
+        j_, k_, l_ = (ws.cell(r, c).value for c in (10, 11, 12))
+        if isinstance(l_, str):
+            errs.append("row %d Balance is a formula (must be a value)" % r)
+        elif j_ is not None and k_ is not None and (l_ is None or abs(j_ - k_ - l_) > 0.01):
+            errs.append("row %d Balance is not Planned - Consumed" % r)
     return errs
 
 
