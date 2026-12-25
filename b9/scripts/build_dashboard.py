@@ -914,18 +914,7 @@ def planned_date(summ):
 def scope_actions(agg, items, sp):
     """Quantity alerts per floor x workstream (from SCOPE + DPR)."""
     acts, last = [], sp["last"]
-    n0 = lambda v: "{:,.0f}".format(v)
     for (floor, wsn), a in sorted(agg.items(), key=lambda kv: (FLOORS.index(kv[0][0]), kv[0][1])):
-        for p in a["over_parts"]:
-            name = "%s %s%s" % (floor, wsn, " " + p["part"] if p["part"] else "")
-            acts.append(dict(floor=floor, ws=wsn, sub="Quantity (SCOPE + DPR)", tab="SCOPE", row=p["row"],
-                             priority="Medium", days=None, kind="Fix in sheet",
-                             issue="%s: done %s sqft (%s before %s + %s in DPR) is more than the SCOPE total %s. "
-                                   "Shown as 100%%." % (name, n0(p["total"] + p["over"]), n0(p["before"]),
-                                                        fmt(sp["base"]) if sp["base"] else "the SCOPE date",
-                                                        n0(p["dpr"]), n0(p["total"])),
-                             action="Correct SCOPE row %d: raise Total Qty if this is extra work, or lower "
-                                    "'Done before' if it was not all done by then." % p["row"]))
         if a["balance"] <= 0.005:
             continue
         plan = planned_date(summarize(items, floor, wsn))
@@ -1478,8 +1467,8 @@ def self_test(out=None):
         (rowmap[("Ground floor", "Base work")]["q"]["finish"] == DONE_TEXT
          and rowmap[("Ground floor", "Base work")]["q"]["pct"] == 1
          and rowmap[("Ground floor", "Base work")]["q"]["done"] == 50, "over 100% capped at 100%"),
-        (any(a["kind"] == "Fix in sheet" and a["tab"] == "SCOPE" and a["ws"] == "Base work" for a in src_actions(items)),
-         "over 100% flagged as Fix in sheet"),
+        (not any(a["tab"] == "SCOPE" and a["kind"] == "Fix in sheet" for a in src_actions(items))
+         and src["_scope_rollup"][("Ground floor", "Base work")]["over_parts"], "over 100%: chat only, no dashboard warning"),
         (isinstance(rowmap[("Basement", "Stone")]["q"]["finish"], dt.date), "expected finish is a date"),
         (expected_finish(100, 0, dt.date(2026, 11, 4)) == NO_RECENT_WORK and
          expected_finish(10, 5, dt.date(2026, 11, 7)) == dt.date(2026, 11, 10), "expected finish skips Sundays"),
