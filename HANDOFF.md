@@ -120,6 +120,19 @@ Follow-up (04-Dec): manpower is rounded **up** (`math.ceil`); all-completed with
 
 Open point: the DPR uses workstream names that are skipped under answer 4: Granite / Granite Stone / Granite Team, Tile, Painter, Window, M.S. Stairs, Febricator, RCN, Housekeeping. The owner may want some mapped (e.g. Granite → Stone): edit `DPR_TO_WS`.
 
+## SCOPE tab: quantity progress (25-Dec-2026)
+
+The owner added a **SCOPE** tab (from DPR_LIST, status before 02-Nov-26) and a **VENDORS** tab to the sheet. Vendor names and numbers must **not** appear in any output; VENDORS is never read.
+
+- `parse_scope()` reads SCOPE; `parse_dpr()` now also keeps each DPR row (`info["rows"]`); `classify_dpr()` decides how a row counts; `scope_progress()` → per part; `scope_rollup()` → per floor × workstream (Sqft parts added).
+- Settings: `STONE_RFT_WIDTH_FT = 0.5` (owner: assume 6-inch width), `RATE_WINDOW_DAYS = 14`, `IDLE_DAYS = 7`.
+- Owner's decisions: convert stone RFT only for skirting / patti / edge / wall stone; groove, fluting, cutting stay a separate "finishing work (RFT)" line; width is one setting.
+- Excel gets columns N "% Complete" and O "Expected Finish" after the 13 template columns (`EXTRA_HEADERS`); `check_output` checks them.
+- HTML: "Quantity progress" card; `scope_actions()` adds "Slow progress" / "No progress" (High) actions.
+- `is_copy_tab()`: tabs like "Copy of DPR" or "CIVIL (2)" are ignored; with several DPR tabs the one named "DPR" (else the one with most entries) is used.
+
+Open points for the owner: First floor Base work is over 100% (2,324 done before + 535 in the DPR); First floor "wall stone work" logged in RFT may be a unit mistake; whether Granite / RCN count towards Stone / Base work; DPR rows covering two floors are not counted; the DPR stops at 01-Dec-26.
+
 ## Next steps / ideas
 
 - Test `/b9 refresh` on claude.ai with the final sheet link and sharing settings, and confirm which data route works there.

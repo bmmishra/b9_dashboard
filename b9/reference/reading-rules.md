@@ -54,13 +54,39 @@ The rows and their order come from the template (7 floors × 8 workstreams: Civi
 | Revised dt 1 | **Latest** of the items' first revisions |
 | Revised dt 2 | **Latest** of the items' last revisions (an item revised once counts that revision as its last). **Never earlier than Revised dt 1**: if it would be, it shows the Revised dt 1 date and the item is listed under "Please check" (its date went backwards, often a typo). |
 | Actual End dt | If **every** item is completed: the latest actual end (or **"Completed(Date not mentioned)"** if no dates were given), cell coloured **light green**. Otherwise **"In Progress"**, cell coloured **light yellow**. Blank and uncoloured if the floor has no items for that workstream. Only this cell is coloured, not the row. |
-| UOM | From the DPR: **Sqft** if that floor × workstream has any Sqft rows, else its most common unit |
-| Planned Qty / Consumed Qty | DPR totals over **all dates**, in that unit only (Planned Qty / Completed Qty columns) |
+| UOM | Stone, Base work, POP, Water proofing: **Sqft** from the SCOPE tab (see below). Others from the DPR: **Sqft** if that floor × workstream has any Sqft rows, else its most common unit |
+| Planned Qty / Consumed Qty | Stone, Base work, POP, Water proofing: SCOPE total / Done (see below). Others: DPR totals over **all dates**, in that unit only (Planned Qty / Completed Qty columns) |
 | Balance Qty | Formula `= Planned − Consumed` |
 | Total ManPower by Workstream | DPR **total man-days**: the sum of manpower over all dates for that floor × workstream (rounded up if a decimal was typed) |
+| % Complete | Formula `= Consumed ÷ Planned` (SCOPE workstreams only) |
+| Expected Finish | From the DPR pace of the last 14 days (SCOPE workstreams only, see below) |
 
 "Common / Others" items (Staircase, Lift, De-shuttering, …) aren't in the Excel; they are in the HTML.
 Base work has no schedule tab, so only its DPR columns fill.
+
+## SCOPE tab (quantity scope) and quantity progress
+
+The **SCOPE** tab holds the total quantity of each floor × workstream (Stone, Base work, POP by part Ceiling / Wall / Framing, Water proofing, MS Lintel) and the quantity **done before** the date in its heading ("Done before 02-Nov-26"). Rows for "All floors" are skipped. The **VENDORS** tab is never read.
+
+**Done = SCOPE "done before" + DPR Completed Qty from that date on**, counted like this:
+
+| Workstream | DPR rows counted |
+|---|---|
+| Stone | Sqft rows. **RFT** rows of skirting, patti, edge, wall stone (also cladding, niche, sill) count as **0.5 Sqft per RFT** (6-inch strip; setting `STONE_RFT_WIDTH_FT`). Groove making, fluting and cutting in RFT are **not** added; they are shown separately as "Stone finishing work (RFT)". |
+| Base work | Sqft rows |
+| POP | Sqft rows, by part: activity with "framing" → Framing (so "Ceiling framing" is Framing), else "ceiling" → Ceiling, else "punning / wall / putty" → Wall |
+| Water proofing | Sqft rows of the coating only ("coat", "costing", "coating"); testing and protection plaster are not counted |
+| MS Lintel | Not in the DPR yet (shows 0) |
+
+Rows naming two floors ("GF to FF") are not counted. Rows not counted are listed in the chat summary.
+
+- **Balance** = Total − Done. **% Complete** = Done ÷ Total (can be over 100%: check the SCOPE tab or the DPR).
+- **Expected finish** = Balance ÷ average daily output in the **last 14 days of the DPR** (output ÷ DPR working days in that window), counted forward from the last DPR date in working days (Sundays skipped). "Done" when nothing is left; "No recent work" when nothing was counted in those 14 days; "Over 1 year" when it would take more than about a year.
+- **Late** (red in Excel, ⚠ in HTML) when the expected finish is after the planned date of that floor × workstream (Revised dt 2, else Revised dt 1, else Target End).
+
+Excel: for Stone, Base work, POP (parts added together) and Water proofing, **UOM = Sqft, Planned Qty = SCOPE total, Consumed Qty = Done**, plus columns **N % Complete** (formula; green at 100%) and **O Expected Finish** (light red when late). Other workstreams keep the DPR quantities and leave N and O blank.
+
+HTML: a **Quantity progress** card (selected floor by part, or All floors per workstream) and two Action needed rules (High): **Slow progress** (expected finish after the planned date; says how much per day is needed) and **No progress** (balance left, nothing counted in the last 7 days of the DPR, planned date passed).
 
 ## DPR tab
 

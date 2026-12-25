@@ -59,7 +59,16 @@ HEADERS = [
     "Target End Date", "Revised  dt 1", "Revised  dt 2", "Actual End dt", "UOM",
     "Planned Qty", "Consumed Qty", "Balance Qty", "Total ManPower by Workstream",
 ]
+EXTRA_HEADERS = ["% Complete", "Expected Finish"]  # added after the template's 13 columns (SCOPE tab)
 DASH_SHEET = "Dash Board"
+FILL_LATE = "FFC7CE"      # light red: expected finish after the planned date
+STONE_RFT_WIDTH_FT = 0.5  # 6-inch strips: 1 RFT of skirting / patti / edge / wall stone = 0.5 Sqft
+SCOPE_WS = ("Stone", "Base work", "POP", "Water proofing")  # workstreams whose quantity scope is in the SCOPE tab
+RATE_WINDOW_DAYS = 14     # expected finish uses the average daily output of the last 14 days of the DPR
+IDLE_DAYS = 7             # "no progress" alert: nothing counted in the last 7 days of the DPR
+NO_RECENT_WORK = "No recent work"
+SLOW_TEXT = "Over 1 year"  # expected finish more than a year away at the current pace
+DONE_TEXT = "Done"
 IN_PROGRESS = "In Progress"
 DONE_NO_DATE = "Completed(Date not mentioned)"
 FILL_PROGRESS = "FFF2CC"  # light yellow
@@ -635,6 +644,11 @@ def summarize(items, floor, ws_name):
 # ----------------------------------------------------------------------------
 # DPR (daily progress report) tab -> UOM, quantities, manpower
 # ----------------------------------------------------------------------------
+def is_copy_tab(tab):
+    """A duplicated tab such as "Copy of DPR" or "CIVIL (2)"."""
+    return bool(re.match(r"\s*COPY\s+OF\b", tab.upper()) or re.search(r"\(\d+\)\s*$", tab))
+
+
 def is_dpr_tab(tab):
     return bool(re.search(r"\bDPR\b|DAILY\s+PROGRESS", tab.upper()))
 
@@ -666,7 +680,7 @@ def parse_dpr(rows, problems):
         if any("workstream" in c for c in low) and any("manpower" in c for c in low):
             hdr_i = i
             break
-    info = dict(dates=[], skipped_ws=set(), entries=0)
+    info = dict(dates=[], skipped_ws=set(), entries=0, rows=[])
     if hdr_i is None:
         problems.append(("DPR", None, "DPR tab: could not find the heading row (Workstream / Manpower), so it was skipped."))
         return {}, info
@@ -674,6 +688,8 @@ def parse_dpr(rows, problems):
     col = lambda *keys: next((i for i, h in enumerate(low) if any(k in h for k in keys)), None)
     c_date, c_floor, c_ws = col("date"), col("floor"), col("workstream")
     c_mp, c_plan, c_done, c_unit = col("manpower"), col("planned"), col("completed", "consumed"), col("unit", "uom")
+    c_act = col("activity", "work done")
+    info["rows"] = []
     years = [int(m.group(1)) for r in rows for c in r for m in re.finditer(r"(?:[./ -])(20\d\d)\b", clean(c))]
     ref_year = max(set(years), key=years.count) if years else dt.date.today().year
     acc = {}
@@ -698,6 +714,10 @@ def parse_dpr(rows, problems):
             continue
         info["entries"] += 1
         info["dates"].append(d)
+        rest = floor_of(cell(r, c_floor))[1]
+        second = floor_of(re.sub(r"^(TO|AND|&)\b\s*", "", rest))[0] if rest else None
+        info["rows"].append(dict(d=d, floor=fl, ws=wsn, unit=_unit(cell(r, c_unit)), done=_num(cell(r, c_done)),
+                                 act=clean(cell(r, c_act)), multi=bool(second), row=ri + 1))
         a = acc.setdefault((fl, wsn), dict(units={}, mp={}))
         mp = _num(cell(r, c_mp))
         if mp is not None:
@@ -724,6 +744,197 @@ def parse_dpr(rows, problems):
     return out, info
 
 
+# ----------------------------------------------------------------------------
+# SCOPE tab (total quantity per floor x workstream) + DPR progress
+# ----------------------------------------------------------------------------
+SCOPE_TO_WS = [(r"^STONE", "Stone"), (r"^BASE\s*WORK", "Base work"), (r"^POP", "POP"),
+               (r"^WATER", "Water proofing"), (r"^M\.?\s*S\.?\s*LINTEL", "MS Lintel")]
+
+
+def is_scope_tab(tab):
+    return tab.strip().upper() == "SCOPE"
+
+
+def parse_scope(rows, problems):
+    """Return ({(floor, ws, part): {...}}, base_date). Rows that name no single floor are skipped."""
+    hdr_i = next((i for i, r in enumerate(rows[:10])
+                  if any("floor" in clean(c).lower() for c in r) and any("total" in clean(c).lower() for c in r)), None)
+    if hdr_i is None:
+        problems.append(("SCOPE", None, "SCOPE tab: could not find the heading row (Floor / Total Qty), so it was skipped."))
+        return {}, None
+    low = [clean(c).lower() for c in rows[hdr_i]]
+    col = lambda *keys: next((i for i, h in enumerate(low) if any(k in h for k in keys)), None)
+    c_fl, c_ws, c_part, c_unit = col("floor"), col("workstream"), col("part"), col("unit", "uom")
+    c_tot, c_bef, c_rem = col("total"), col("done", "before"), col("remark")
+    ds = find_dates(rows[hdr_i][c_bef], 2026) if c_bef is not None else []
+    base = ds[0] if ds else None
+    cell = lambda r, c: r[c] if c is not None and c < len(r) else ""
+    out = {}
+    for ri in range(hdr_i + 1, len(rows)):
+        r = rows[ri]
+        fl = pure_floor(cell(r, c_fl))
+        wraw = clean(cell(r, c_ws)).upper()
+        wsn = next((w for pat, w in SCOPE_TO_WS if re.search(pat, wraw)), None)
+        tot = _num(cell(r, c_tot))
+        if not fl or not wsn or tot is None:
+            continue
+        part = clean(cell(r, c_part)).title()
+        out[(fl, wsn, part)] = dict(floor=fl, ws=wsn, part=part, unit=_unit(cell(r, c_unit)), total=tot,
+                                    before=_num(cell(r, c_bef)) or 0.0, remark=clean(cell(r, c_rem)), row=ri + 1)
+    return out, base
+
+
+def classify_dpr(ws, unit, act):
+    """How a DPR row counts towards SCOPE: (part, factor) to add qty * factor to that part,
+    ("FINISH", 1) for stone finishing work in RFT (shown separately), or None (not counted)."""
+    a = act.upper()
+    if ws == "Stone":
+        if unit == "Sqft":
+            return ("", 1.0)
+        if unit == "RFT":
+            if re.search(r"GROOVE|FLUT|CUTTING|\bCUT\b", a):
+                return ("FINISH", 1.0)
+            if re.search(r"SKIRT|PATTI|EDGE|WALL|CLADD|NICHE|SILL", a):
+                return ("", STONE_RFT_WIDTH_FT)
+            return ("FINISH", 1.0)
+        return None
+    if unit != "Sqft":
+        return None
+    if ws == "Base work":
+        return ("", 1.0)
+    if ws == "POP":
+        if "FRAM" in a:
+            return ("Framing", 1.0)
+        if "CEIL" in a:
+            return ("Ceiling", 1.0)
+        if re.search(r"PUNN|WALL|PUTT", a):
+            return ("Wall", 1.0)
+        return None
+    if ws == "Water proofing":
+        return ("", 1.0) if re.search(r"COAT|COSTING", a) else None
+    return None
+
+
+def _add_workdays(d, n):
+    """n working days (Mon-Sat) after d."""
+    while n > 0:
+        d += dt.timedelta(days=1)
+        if d.weekday() != 6:
+            n -= 1
+    return d
+
+
+def expected_finish(balance, rate, last_date):
+    if balance <= 0.005:
+        return DONE_TEXT
+    if not rate or rate <= 0 or not last_date:
+        return NO_RECENT_WORK
+    n = math.ceil(balance / rate - 1e-9)
+    return SLOW_TEXT if n > 313 else _add_workdays(last_date, n)  # 313 working days = about a year
+
+
+def scope_progress(scope, base, dpr_rows):
+    """Done = SCOPE 'done before' + DPR completed qty from the base date (Sqft, see classify_dpr)."""
+    prog = {k: dict(v, dpr=0.0, recent=0.0, idle_qty=0.0) for k, v in scope.items()}
+    finishing, uncounted = {}, {}
+    dates = sorted({r["d"] for r in dpr_rows})
+    last = dates[-1] if dates else None
+    w_start = last - dt.timedelta(days=RATE_WINDOW_DAYS - 1) if last else None
+    i_start = last - dt.timedelta(days=IDLE_DAYS - 1) if last else None
+    work_days = len([d for d in dates if d >= w_start]) if last else 0
+    for r in dpr_rows:
+        if r["ws"] not in SCOPE_WS or r["done"] is None or (base and r["d"] < base):
+            continue
+        c = classify_dpr(r["ws"], r["unit"], r["act"])
+        why = None
+        if c is None:
+            why = "%s rows in %s or not a counted stage" % (r["ws"], r["unit"] or "no unit")
+        elif r["multi"]:
+            why = "rows covering several floors"
+        if why:
+            uncounted[why] = uncounted.get(why, 0) + 1
+            continue
+        if c[0] == "FINISH":
+            finishing[r["floor"]] = finishing.get(r["floor"], 0) + r["done"]
+            continue
+        key = (r["floor"], r["ws"], c[0])
+        if key not in prog:
+            why = "%s %s%s: not in SCOPE" % (r["floor"], r["ws"], " " + c[0] if c[0] else "")
+            uncounted[why] = uncounted.get(why, 0) + 1
+            continue
+        q = r["done"] * c[1]
+        prog[key]["dpr"] += q
+        if r["d"] >= w_start:
+            prog[key]["recent"] += q
+        if r["d"] >= i_start:
+            prog[key]["idle_qty"] += q
+    for p in prog.values():
+        p["done"] = p["before"] + p["dpr"]
+        p["balance"] = p["total"] - p["done"]
+        p["pct"] = p["done"] / p["total"] if p["total"] else None
+        p["rate"] = p["recent"] / work_days if work_days else 0.0
+        p["finish"] = expected_finish(p["balance"], p["rate"], last)
+    order = {f: i for i, f in enumerate(FLOORS)}
+    plist = sorted(prog.values(), key=lambda p: (order.get(p["floor"], 99), p["ws"], p["part"]))
+    return dict(parts=plist, finishing=finishing, uncounted=uncounted, last=last, base=base, work_days=work_days)
+
+
+def today_of(src):
+    return src.get("_today") or dt.date.today()
+
+
+def scope_rollup(sp):
+    """Per (floor, workstream): sum the Sqft parts (POP ceiling + wall + framing)."""
+    agg = {}
+    for p in sp["parts"]:
+        if p["ws"] not in SCOPE_WS or p["unit"] != "Sqft":
+            continue
+        a = agg.setdefault((p["floor"], p["ws"]), dict(total=0.0, done=0.0, rate=0.0, idle_qty=0.0))
+        for k in ("total", "done", "rate", "idle_qty"):
+            a[k] += p[k]
+    for a in agg.values():
+        a["balance"] = a["total"] - a["done"]
+        a["pct"] = a["done"] / a["total"] if a["total"] else None
+        a["finish"] = expected_finish(a["balance"], a["rate"], sp["last"])
+    return agg
+
+
+def planned_date(summ):
+    """Latest planned date of a dashboard row: Revised 2, else Revised 1, else Target End."""
+    if not summ:
+        return None
+    return summ.get("rev2") or summ.get("rev1") or summ.get("end")
+
+
+def scope_actions(agg, items, sp):
+    """Quantity alerts per floor x workstream (from SCOPE + DPR)."""
+    acts, last = [], sp["last"]
+    for (floor, wsn), a in sorted(agg.items(), key=lambda kv: (FLOORS.index(kv[0][0]), kv[0][1])):
+        if a["balance"] <= 0.005:
+            continue
+        plan = planned_date(summarize(items, floor, wsn))
+        base = dict(floor=floor, ws=wsn, sub="Quantity (SCOPE + DPR)", tab="SCOPE", row=None)
+        left = "%s sqft left (%d%% done)" % ("{:,.0f}".format(a["balance"]), round(100 * (a["pct"] or 0)))
+        fin = a["finish"]
+        if plan and ((isinstance(fin, dt.date) and fin > plan) or fin == SLOW_TEXT):
+            wd = sum(1 for k in range((plan - last).days) if (last + dt.timedelta(days=k + 1)).weekday() != 6) \
+                if plan > last else 0
+            need = ("needs about %s sqft per working day to finish by %s" % ("{:,.0f}".format(a["balance"] / wd), fmt(plan))
+                    if wd else "planned date %s has passed" % fmt(plan))
+            when = "more than a year from now" if fin == SLOW_TEXT else "about " + fmt(fin)
+            acts.append(dict(base, priority="High", days=(fin - plan).days if fin != SLOW_TEXT else 400,
+                             kind="Slow progress",
+                             issue="%s. At the current pace (%s sqft/day) it finishes %s, after the planned %s"
+                                   % (left, "{:,.1f}".format(a["rate"]), when, fmt(plan)),
+                             action="Add manpower: %s." % need))
+        elif a["idle_qty"] <= 0 and plan and plan <= last:
+            acts.append(dict(base, priority="High", days=(last - plan).days, kind="No progress",
+                             issue="%s, nothing counted in the DPR in the last %d days, and the planned date %s has passed"
+                                   % (left, IDLE_DAYS, fmt(plan)),
+                             action="Restart the work or set a new realistic plan in the sheet."))
+    return acts
+
+
 def write_workbook(src, items, dpr, out_path):
     wb = openpyxl.load_workbook(TEMPLATE)
     ws = wb.worksheets[0]
@@ -733,6 +944,12 @@ def write_workbook(src, items, dpr, out_path):
     for c, h in enumerate(HEADERS, 1):
         if clean(ws.cell(1, c).value) != clean(h):
             raise RuntimeError("Template header changed at column %d" % c)
+    from copy import copy
+    for k, h in enumerate(EXTRA_HEADERS):
+        c = ws.cell(1, len(HEADERS) + 1 + k, h)
+        m = ws.cell(1, len(HEADERS))
+        c.font, c.fill, c.border, c.alignment = copy(m.font), copy(m.fill), copy(m.border), copy(m.alignment)
+    agg = src.get("_scope_rollup") or {}
     layout = template_rows()
     for r in range(ws.max_row, 1, -1):
         ws.delete_rows(r)
@@ -741,7 +958,8 @@ def write_workbook(src, items, dpr, out_path):
     for i, (floor, wsn, first) in enumerate(layout, start=2):
         summ = summarize(items, floor, wsn)
         d = dpr.get((floor, wsn))
-        rows.append(dict(floor=floor, ws=wsn, s=summ, d=d))
+        q = agg.get((floor, wsn))
+        rows.append(dict(floor=floor, ws=wsn, s=summ, d=d, q=q))
         ws.cell(i, 1, floor if first else None)
         ws.cell(i, 2, wsn)
         if summ:
@@ -760,7 +978,25 @@ def write_workbook(src, items, dpr, out_path):
                 ws.cell(i, 8, summ["actual"]).number_format = DATE_FMT
             else:
                 ws.cell(i, 8, summ["actual"])
-        if d:
+        if q:
+            ws.cell(i, 9, "Sqft")
+            ws.cell(i, 10, round(q["total"], 2))
+            ws.cell(i, 11, round(q["done"], 2))
+            ws.cell(i, 12, "=J%d-K%d" % (i, i))
+            ws.cell(i, 14, '=IF(J%d>0,K%d/J%d,"")' % (i, i, i)).number_format = "0%"
+            fin = q["finish"]
+            if isinstance(fin, dt.date):
+                ws.cell(i, 15, fin).number_format = DATE_FMT
+            else:
+                ws.cell(i, 15, fin)
+            if q["pct"] is not None and q["pct"] >= 0.9999:
+                ws.cell(i, 14).fill = PatternFill("solid", start_color=FILL_DONE, end_color=FILL_DONE)
+            plan = planned_date(summ)
+            if plan and ((isinstance(fin, dt.date) and fin > plan) or fin == SLOW_TEXT):
+                ws.cell(i, 15).fill = PatternFill("solid", start_color=FILL_LATE, end_color=FILL_LATE)
+            if d and d["manpower"] is not None:
+                ws.cell(i, 13, d["manpower"])
+        elif d:
             if d["unit"]:
                 ws.cell(i, 9, d["unit"])
             if d["planned"] is not None:
@@ -771,7 +1007,7 @@ def write_workbook(src, items, dpr, out_path):
                 ws.cell(i, 12, "=J%d-K%d" % (i, i))
             if d["manpower"] is not None:
                 ws.cell(i, 13, d["manpower"])
-        for c in range(1, 14):
+        for c in range(1, 16):
             cell = ws.cell(i, c)
             cell.font = body_font
             cell.alignment = Alignment(vertical="top")
@@ -789,6 +1025,8 @@ def write_workbook(src, items, dpr, out_path):
                 if L not in ws.column_dimensions or ws.column_dimensions[L].min != c:
                     ws.column_dimensions[L].width = dim.width
     ws.column_dimensions["H"].width = max(ws.column_dimensions["H"].width or 0, 27)
+    ws.column_dimensions["N"].width = 11
+    ws.column_dimensions["O"].width = 15
     wb.active = 0
     wb.save(out_path)
     return rows
@@ -810,7 +1048,30 @@ def write_html(src, items, problems, changes, today, path):
         "changes": changes,
         "checks": [{"tab": t.strip(), "row": r, "msg": m} for t, r, m in problems],
         "actions": src.get("_actions", []),
+        "scope": None,
     }
+    sp = src.get("_scope")
+    if sp:
+        fin = lambda f: f.isoformat() if isinstance(f, dt.date) else f
+        plans = {}
+        for p in sp["parts"]:
+            k = (p["floor"], p["ws"])
+            if k not in plans:
+                plans[k] = planned_date(summarize(items, p["floor"], p["ws"]))
+        late = lambda f, k: bool(plans.get(k) and ((isinstance(f, dt.date) and f > plans[k]) or f == SLOW_TEXT))
+        r2 = lambda v: round(v, 2) if v is not None else None
+        data["scope"] = dict(
+            base=iso(sp["base"]), last=iso(sp["last"]), width_ft=STONE_RFT_WIDTH_FT, window=RATE_WINDOW_DAYS,
+            stale_days=(today - sp["last"]).days if sp["last"] else None,
+            parts=[dict(floor=p["floor"], ws=p["ws"], part=p["part"], unit=p["unit"], total=r2(p["total"]),
+                        before=r2(p["before"]), dpr=r2(p["dpr"]), done=r2(p["done"]), balance=r2(p["balance"]),
+                        pct=p["pct"], finish=fin(p["finish"]), late=late(p["finish"], (p["floor"], p["ws"])))
+                   for p in sp["parts"]],
+            rollup=[dict(floor=k[0], ws=k[1], total=r2(a["total"]), done=r2(a["done"]), balance=r2(a["balance"]),
+                         pct=a["pct"], finish=fin(a["finish"]), planned=iso(plans.get(k)), late=late(a["finish"], k))
+                    for k, a in sorted((src.get("_scope_rollup") or {}).items(),
+                                       key=lambda kv: (FLOORS.index(kv[0][0]), kv[0][1]))],
+            finishing={f: r2(v) for f, v in sp["finishing"].items()})
     for it in items:
         due = it.get("due")
         data["items"].append({
@@ -889,8 +1150,9 @@ def check_output(path, n_rows):
     if wb.sheetnames != [DASH_SHEET]:
         errs.append("sheets are %s" % wb.sheetnames)
     ws = wb[DASH_SHEET]
-    got = [clean(ws.cell(1, c).value) for c in range(1, len(HEADERS) + 1)]
-    if got != [clean(h) for h in HEADERS] or ws.max_column > len(HEADERS):
+    want_h = HEADERS + EXTRA_HEADERS
+    got = [clean(ws.cell(1, c).value) for c in range(1, len(want_h) + 1)]
+    if got != [clean(h) for h in want_h] or ws.max_column > len(want_h):
         errs.append("header row differs from the company format")
     if ws.max_row != n_rows + 1:
         errs.append("expected %d rows, found %d" % (n_rows + 1, ws.max_row - 1))
@@ -911,8 +1173,16 @@ def check_output(path, n_rows):
             want = FILL_PROGRESS if h == IN_PROGRESS else FILL_DONE
             if (ws.cell(r, 8).fill.start_color.rgb or "")[-6:] != want:
                 errs.append("row %d Actual End colour is wrong" % r)
-        for c in range(1, 14):
-            if c != 8 and ws.cell(r, c).fill.fill_type:
+        n_ = ws.cell(r, 14).value
+        if n_ is not None and n_ != '=IF(J%d>0,K%d/J%d,"")' % (r, r, r):
+            errs.append("row %d %% Complete formula is wrong" % r)
+        o_ = ws.cell(r, 15).value
+        if o_ is not None and not isinstance(o_, (dt.date, dt.datetime)) and o_ not in (DONE_TEXT, NO_RECENT_WORK, SLOW_TEXT):
+            errs.append("row %d Expected Finish is '%s'" % (r, o_))
+        if (n_ is None) != (o_ is None):
+            errs.append("row %d has only one of %% Complete / Expected Finish" % r)
+        for c in range(1, 16):
+            if c not in (8, 14, 15) and ws.cell(r, c).fill.fill_type:
                 errs.append("row %d col %d should not be coloured" % (r, c))
         r1, r2 = ws.cell(r, 6).value, ws.cell(r, 7).value
         if r1 and r2 and r2 < r1:
@@ -935,10 +1205,32 @@ def check_output(path, n_rows):
 def run(src, out_path, today, previous=None, html_path=None):
     problems, items, tabs_read = [], [], []
     dpr, dpr_info = {}, None
+    # Copies ("Copy of DPR", "CIVIL (1)") are scratch tabs: never read them, or they would
+    # double-count items or replace the real DPR. With several DPR tabs, the one named
+    # exactly "DPR" wins, else the one with the most entries.
+    dpr_tabs = [t for t in src["tabs"] if is_dpr_tab(t) and not is_copy_tab(t)]
+    best = None
+    if dpr_tabs:
+        exact = [t for t in dpr_tabs if t.strip().upper() == "DPR"]
+        cands = exact or dpr_tabs
+        parsed = {t: parse_dpr(src["tabs"][t], []) for t in cands}
+        best = max(cands, key=lambda t: parsed[t][1]["entries"])
+    scope, scope_base = {}, None
+    src["_today"] = today
     for tab, rows in src["tabs"].items():
+        if is_copy_tab(tab):
+            tabs_read.append((tab, None, 0))
+            continue
+        if is_scope_tab(tab):
+            scope, scope_base = parse_scope(rows, problems)
+            tabs_read.append((tab, "SCOPE", len(scope)))
+            continue
         if is_dpr_tab(tab):
-            dpr, dpr_info = parse_dpr(rows, problems)
-            tabs_read.append((tab, "DPR", dpr_info["entries"]))
+            if tab == best:
+                dpr, dpr_info = parse_dpr(rows, problems)
+                tabs_read.append((tab, "DPR", dpr_info["entries"]))
+            else:
+                tabs_read.append((tab, None, 0))
             continue
         wsn = workstream_of(tab)
         if not wsn:
@@ -951,7 +1243,14 @@ def run(src, out_path, today, previous=None, html_path=None):
     src["_dpr_info"] = dpr_info
     for it in items:
         evaluate(it, today, problems)
+    sp = scope_progress(scope, scope_base, (dpr_info or {}).get("rows", [])) if scope else None
+    src["_scope"] = sp
+    src["_scope_rollup"] = scope_rollup(sp) if sp else {}
     src["_actions"] = build_actions(items, problems, today)
+    if sp:
+        src["_actions"] = sorted(src["_actions"] + scope_actions(src["_scope_rollup"], items, sp),
+                                 key=lambda a: (PRIORITY_ORDER[a["priority"]],
+                                                -(a["days"] if a["days"] is not None else -10**6)))
     _LAST_ACTIONS[:] = src["_actions"]
     prev = read_previous(previous) if previous else None
     rows = write_workbook(src, items, dpr, out_path)
@@ -992,6 +1291,27 @@ def summary_text(src, items, problems, changes, tabs_read, out_path, errs, html_
             "; workstreams not on the dashboard (skipped): " + ", ".join(sorted(di["skipped_ws"])) if di["skipped_ws"] else ""))
     elif di is None:
         lines.append("DPR: no DPR tab found - UOM, quantity and manpower columns left blank.")
+    sp = src.get("_scope")
+    if sp:
+        agg = src.get("_scope_rollup") or {}
+        tot = sum(a["total"] for a in agg.values())
+        done = sum(a["done"] for a in agg.values())
+        lines.append("Quantity (SCOPE + DPR to %s): %s of %s sqft done (%d%%) for Stone, Base work, POP, Water proofing"
+                     % (fmt(sp["last"]), "{:,.0f}".format(done), "{:,.0f}".format(tot), round(100 * done / tot) if tot else 0))
+        if sp["last"] and (today_of(src) - sp["last"]).days > 3:
+            lines.append("  DPR is not up to date: last entry %s (%d days ago), so 'No recent work' and finish dates use that date."
+                         % (fmt(sp["last"]), (today_of(src) - sp["last"]).days))
+        for (floor, wsn), a in sorted(agg.items(), key=lambda kv: (FLOORS.index(kv[0][0]), kv[0][1])):
+            fin = a["finish"]
+            lines.append("  %s %s: %s / %s sqft (%d%%), expected finish %s" % (
+                floor, wsn, "{:,.0f}".format(a["done"]), "{:,.0f}".format(a["total"]),
+                round(100 * (a["pct"] or 0)), fmt(fin) if isinstance(fin, dt.date) else fin))
+        if sp["finishing"]:
+            lines.append("  Stone finishing work (groove / fluting / cutting, RFT, not in %%): %s" % ", ".join(
+                "%s %s rft" % (f, "{:,.0f}".format(v)) for f, v in sp["finishing"].items()))
+        if sp["uncounted"]:
+            lines.append("  DPR rows not counted in quantities: %s" % "; ".join(
+                "%s (%d)" % (k, v) for k, v in sorted(sp["uncounted"].items())))
     pulled = src.get("_pulled_in") or []
     if pulled:
         lines.append("Revised dt 2 set equal to Revised dt 1 (the latest revision in the sheet is EARLIER than the "
@@ -1069,6 +1389,8 @@ def self_test_source():
             ["SPA TOILET", "", "", "AFTER 3/10", "27/10-5/11/26"],
         ],
         "MANPOWER": [["Date", "Count"]],
+        "Copy of DPR": [["Date", "Area / Floor", "Area", "Workstream", "Activity / Work Done", "Manpower", "Planned Qty", "Completed Qty", "Unit"]],
+        "Copy of CIVIL": [["S.NO", "ITEMS", "START DATE", "FINISH DATE", "REMARKS"], ["1", "Basement"], ["2", "Plaster", "Aug 26, 26", "Aug 31, 26", ""]],
         "DPR": [
             ["Date", "Area / Floor", "Area", "Workstream", "Activity / Work Done", "Manpower", "Planned Qty", "Completed Qty", "Unit"],
             ["02-Nov-26", "Basement", "He And She", "Stone", "Cladding", "15", "30", "25", "Sqft"],
@@ -1084,6 +1406,18 @@ def self_test_source():
             ["03-Nov-26", "Second Floor", "Pantry", "Electrical", "Wiring", "5", "100", "90", "RFT"],
             ["", "", "", "", "DAILY TOTAL MANPOWER", "22"],
             ["04-Nov-26", "GF", "Kitchen", "Basework", "Alu fixing", "5", "", "", "Sqft"],
+            ["04-Nov-26", "GF", "Lobby", "POP", "Ceiling framing", "4", "60", "50", "Sqft"],
+            ["04-Nov-26", "GF", "Lobby", "POP", "Skirting repair", "", "20", "20", "RFT"],
+            ["04-Nov-26", "FF", "Toilet", "Stone", "Groove making", "", "30", "30", "RFT"],
+        ],
+        "SCOPE": [
+            ["Floor", "Workstream", "Part", "Unit", "Total Qty", "Done before 02-Nov-26", "Remarks"],
+            ["Basement", "Stone", "", "Sqft", "1000", "100", ""],
+            ["Ground floor", "POP", "Ceiling", "Sqft", "400", "100", ""],
+            ["Ground floor", "POP", "Framing", "Sqft", "200", "", ""],
+            ["Ground floor", "Base work", "", "Sqft", "50", "", ""],
+            ["Basement", "MS Lintel", "", "Kg", "443", "0", ""],
+            ["All floors", "MS Lintel", "Fastener", "Nos", "1000", "0", ""],
         ],
     }}
 
@@ -1099,7 +1433,9 @@ def self_test(out=None):
     out = out or os.path.join(tempfile.gettempdir(), "_b9_selftest.xlsx")
     today = dt.date(2026, 11, 1)
     html = os.path.splitext(out)[0] + ".html"
-    items, rows, problems, changes, tabs_read, errs = run(self_test_source(), out, today, html_path=html)
+    src = self_test_source()
+    items, rows, problems, changes, tabs_read, errs = run(src, out, today, html_path=html)
+    scope_parts = {(p["floor"], p["ws"], p["part"]): p for p in src["_scope"]["parts"]}
     by = {(i["workstream"], i["floor"], substream_name(i)): i for i in items}
     rowmap = {(r["floor"], r["ws"]): r for r in rows}
     checks = [
@@ -1130,6 +1466,20 @@ def self_test(out=None):
         (rowmap[("Civil" and "Third floor", "Civil")]["s"]["actual"] == dt.date(2026, 10, 26), "civil third floor done"),
         (rowmap[("Basement", "Civil")]["s"]["start"] == dt.date(2026, 8, 26) and rowmap[("Basement", "Civil")]["s"]["days"] == 5, "min start / total days"),
         (not errs, "output check: %s" % errs),
+        (len(scope_parts) == 5, "SCOPE: rows with one floor read, 'All floors' skipped"),
+        (abs(scope_parts[("Basement", "Stone", "")]["done"] - 194) < 1e-6,
+         "SCOPE stone done = before + DPR Sqft + edge RFT x %.1f" % STONE_RFT_WIDTH_FT),
+        (scope_parts[("Ground floor", "POP", "Framing")]["done"] == 50
+         and scope_parts[("Ground floor", "POP", "Ceiling")]["done"] == 100, "POP 'ceiling framing' counts as Framing"),
+        (src["_scope"]["finishing"] == {"First floor": 30}, "stone groove RFT kept separate"),
+        (rowmap[("Basement", "Stone")]["q"]["total"] == 1000, "Excel Planned Qty from SCOPE"),
+        (rowmap[("Ground floor", "POP")]["q"]["total"] == 600 and rowmap[("Ground floor", "POP")]["q"]["done"] == 150,
+         "POP parts summed per floor"),
+        (rowmap[("Ground floor", "Base work")]["q"]["finish"] == DONE_TEXT
+         and rowmap[("Ground floor", "Base work")]["q"]["pct"] > 1, "over 100% shown as Done"),
+        (isinstance(rowmap[("Basement", "Stone")]["q"]["finish"], dt.date), "expected finish is a date"),
+        (expected_finish(100, 0, dt.date(2026, 11, 4)) == NO_RECENT_WORK and
+         expected_finish(10, 5, dt.date(2026, 11, 7)) == dt.date(2026, 11, 10), "expected finish skips Sundays"),
     ]
     failed = [name for ok, name in checks if not ok]
     if failed:
