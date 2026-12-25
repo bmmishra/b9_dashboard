@@ -206,7 +206,13 @@ table.qty{min-width:860px}
 <script id="b9-data" type="application/json">/*__B9_DATA__*/</script>
 <script>
 (function(){
-const D = JSON.parse(document.getElementById('b9-data').textContent);
+const RAW = document.getElementById('b9-data').textContent.trim();
+if (RAW.startsWith('/*')) {  // the empty template was opened, not a built dashboard
+  document.querySelector('.wrap').innerHTML = '<div class="card" style="margin-top:24px"><h2>This is the empty B9 dashboard template</h2>' +
+    '<p>It has no data. Open the file named <b>B9_Dashboard_&lt;date&gt;.html</b> that the B9 skill gives after a refresh.</p></div>';
+  return;
+}
+const D = JSON.parse(RAW);
 const STATES = [
   {k:'Completed', label:'Completed', c:'--done', ink:'--done-ink', icon:'✓'},
   {k:'On track',  label:'In progress', c:'--prog', ink:'--prog-ink', icon:'●'},
