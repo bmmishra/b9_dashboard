@@ -78,7 +78,7 @@ The **SCOPE** tab holds the total quantity of each floor × workstream (Stone, B
 
 Rows naming two floors ("GF to FF") are not counted. Rows not counted are listed in the chat summary.
 
-- **Remaining** = Total − Done (shown as 0 "(+N over)" in the HTML when Done is more than Total). **% completed** = Done ÷ Total (can be over 100%: check the SCOPE tab or the DPR).
+- **Remaining** = Total − Done. **% completed** = Done ÷ Total, **never more than 100%**: if before + DPR is more than the SCOPE total, Done is capped at the total and a Medium **"Fix in sheet"** action (and a PLEASE CHECK line in chat) names the SCOPE row to correct.
 - **Expected finish** (used only for the "Slow progress" action, not shown as a column) = Balance ÷ average daily output in the **last 14 days of the DPR** (output ÷ DPR working days in that window), counted forward from the last DPR date in working days (Sundays skipped). "Done" when nothing is left; "No recent work" when nothing was counted in those 14 days; "Over 1 year" when it would take more than about a year.
 - **Late** (red in Excel, ⚠ in HTML) when the expected finish is after the planned date of that floor × workstream (Revised dt 2, else Revised dt 1, else Target End).
 

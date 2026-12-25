@@ -869,6 +869,10 @@ def scope_progress(scope, base, dpr_rows):
             prog[key]["idle_qty"] += q
     for p in prog.values():
         p["done"] = p["before"] + p["dpr"]
+        p["over"] = 0.0
+        if p["done"] > p["total"] + 0.005:  # never more than 100%: cap and flag it ("Fix in sheet")
+            p["over"] = p["done"] - p["total"]
+            p["done"] = p["total"]
         p["balance"] = p["total"] - p["done"]
         p["pct"] = p["done"] / p["total"] if p["total"] else None
         p["rate"] = p["recent"] / work_days if work_days else 0.0
@@ -888,9 +892,11 @@ def scope_rollup(sp):
     for p in sp["parts"]:
         if p["ws"] not in SCOPE_WS or p["unit"] != "Sqft":
             continue
-        a = agg.setdefault((p["floor"], p["ws"]), dict(total=0.0, done=0.0, rate=0.0, idle_qty=0.0))
-        for k in ("total", "done", "rate", "idle_qty"):
+        a = agg.setdefault((p["floor"], p["ws"]), dict(total=0.0, done=0.0, rate=0.0, idle_qty=0.0, over=0.0, over_parts=[]))
+        for k in ("total", "done", "rate", "idle_qty", "over"):
             a[k] += p[k]
+        if p["over"]:
+            a["over_parts"].append(p)
     for a in agg.values():
         a["balance"] = a["total"] - a["done"]
         a["pct"] = a["done"] / a["total"] if a["total"] else None
@@ -908,7 +914,18 @@ def planned_date(summ):
 def scope_actions(agg, items, sp):
     """Quantity alerts per floor x workstream (from SCOPE + DPR)."""
     acts, last = [], sp["last"]
+    n0 = lambda v: "{:,.0f}".format(v)
     for (floor, wsn), a in sorted(agg.items(), key=lambda kv: (FLOORS.index(kv[0][0]), kv[0][1])):
+        for p in a["over_parts"]:
+            name = "%s %s%s" % (floor, wsn, " " + p["part"] if p["part"] else "")
+            acts.append(dict(floor=floor, ws=wsn, sub="Quantity (SCOPE + DPR)", tab="SCOPE", row=p["row"],
+                             priority="Medium", days=None, kind="Fix in sheet",
+                             issue="%s: done %s sqft (%s before %s + %s in DPR) is more than the SCOPE total %s. "
+                                   "Shown as 100%%." % (name, n0(p["total"] + p["over"]), n0(p["before"]),
+                                                        fmt(sp["base"]) if sp["base"] else "the SCOPE date",
+                                                        n0(p["dpr"]), n0(p["total"])),
+                             action="Correct SCOPE row %d: raise Total Qty if this is extra work, or lower "
+                                    "'Done before' if it was not all done by then." % p["row"]))
         if a["balance"] <= 0.005:
             continue
         plan = planned_date(summarize(items, floor, wsn))
@@ -1284,6 +1301,11 @@ def summary_text(src, items, problems, changes, tabs_read, out_path, errs, html_
             lines.append("  %s %s: %s / %s sqft (%d%%), expected finish %s" % (
                 floor, wsn, "{:,.0f}".format(a["done"]), "{:,.0f}".format(a["total"]),
                 round(100 * (a["pct"] or 0)), fmt(fin) if isinstance(fin, dt.date) else fin))
+        for a in agg.values():
+            for p in a["over_parts"]:
+                lines.append("  PLEASE CHECK SCOPE row %d (%s %s%s): done %s is more than total %s - shown as 100%%." % (
+                    p["row"], p["floor"], p["ws"], " " + p["part"] if p["part"] else "",
+                    "{:,.0f}".format(p["total"] + p["over"]), "{:,.0f}".format(p["total"])))
         if sp["finishing"]:
             lines.append("  Stone finishing work (groove / fluting / cutting, RFT, not in %%): %s" % ", ".join(
                 "%s %s rft" % (f, "{:,.0f}".format(v)) for f, v in sp["finishing"].items()))
@@ -1454,7 +1476,10 @@ def self_test(out=None):
         (rowmap[("Ground floor", "POP")]["q"]["total"] == 600 and rowmap[("Ground floor", "POP")]["q"]["done"] == 150,
          "POP parts summed per floor"),
         (rowmap[("Ground floor", "Base work")]["q"]["finish"] == DONE_TEXT
-         and rowmap[("Ground floor", "Base work")]["q"]["pct"] > 1, "over 100% shown as Done"),
+         and rowmap[("Ground floor", "Base work")]["q"]["pct"] == 1
+         and rowmap[("Ground floor", "Base work")]["q"]["done"] == 50, "over 100% capped at 100%"),
+        (any(a["kind"] == "Fix in sheet" and a["tab"] == "SCOPE" and a["ws"] == "Base work" for a in src_actions(items)),
+         "over 100% flagged as Fix in sheet"),
         (isinstance(rowmap[("Basement", "Stone")]["q"]["finish"], dt.date), "expected finish is a date"),
         (expected_finish(100, 0, dt.date(2026, 11, 4)) == NO_RECENT_WORK and
          expected_finish(10, 5, dt.date(2026, 11, 7)) == dt.date(2026, 11, 10), "expected finish skips Sundays"),

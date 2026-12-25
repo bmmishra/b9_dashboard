@@ -131,7 +131,7 @@ The owner added a **SCOPE** tab (from DPR_LIST, status before 02-Nov-26) and a *
 - HTML: "Quantity progress" card; `scope_actions()` adds "Slow progress" / "No progress" (High) actions.
 - `is_copy_tab()`: tabs like "Copy of DPR" or "CIVIL (2)" are ignored; with several DPR tabs the one named "DPR" (else the one with most entries) is used.
 
-Open points for the owner: First floor Base work is over 100% (2,324 done before + 535 in the DPR); First floor "wall stone work" logged in RFT may be a unit mistake; whether Granite / RCN count towards Stone / Base work; DPR rows covering two floors are not counted; the DPR stops at 01-Dec-26.
+Follow-up (25-Dec): done is capped at the SCOPE total (never over 100%) and the row is flagged "Fix in sheet" (Medium) in Action needed and as PLEASE CHECK in chat. Open points for the owner: First floor Base work is over 100% (2,324 done before + 535 in the DPR, TV unit / LCD area in Master bedroom) - owner to correct SCOPE row 11; First floor "wall stone work" logged in RFT may be a unit mistake; whether Granite / RCN count towards Stone / Base work; DPR rows covering two floors are not counted; the DPR stops at 01-Dec-26.
 
 ## Next steps / ideas
 
