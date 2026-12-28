@@ -57,7 +57,7 @@ One sheet, **Dash Board**, to get the gist quickly: **one row per floor and work
 | UOM, Planned / Consumed / Balance Qty | From the **DPR** tab, total of all days (Sqft where available) |
 | Total ManPower | From the **DPR** tab, total man-days (manpower added up over all days) |
 
-For Stone, Base work, POP and Water proofing the Planned Qty is the full scope from the **SCOPE** tab and Consumed Qty is the work done before 2 Nov plus the DPR since. Stone in running feet (skirting, patti, edge, wall stone) is counted as 6 inches wide (1 RFT = 0.5 Sqft); groove, fluting and cutting are not counted. The HTML has a **Quantity progress** table: Floor, Workstream, Planned, Completed, Remaining, % completed.
+For Stone, Base work, POP and Water proofing the Planned Qty is the full scope from the **SCOPE** tab and Consumed Qty is the work done before 2 Nov plus the DPR since. Stone in running feet (skirting, patti, edge, wall stone) is counted as 6 inches wide (1 RFT = 0.5 Sqft); groove, fluting and cutting are not counted. The HTML has a **Quantity progress** table (Floor, Workstream, Planned, Completed, Remaining, % completed) and below it a **Workstream total** table: total Planned and Completed of each workstream over all floors. In the All items table the item name column is called **Activity**.
 
 Item-by-item detail, the timeline and Action needed are in the HTML dashboard.
 

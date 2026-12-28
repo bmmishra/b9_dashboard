@@ -181,6 +181,13 @@ table.qty{min-width:640px}
     <div class="t-wrap" style="max-height:none"><table class="items qty" id="qty"></table></div>
   </div>
 
+  <div class="card section" id="wst-card">
+    <div class="row-actions">
+      <h2 style="margin:0">Workstream total: Planned vs Completed <span class="muted">(all floors, sqft)</span></h2>
+    </div>
+    <div class="t-wrap" style="max-height:none"><table class="items qty" id="wst"></table></div>
+  </div>
+
   <div class="card section">
     <div class="row-actions"><h2 style="margin:0">All items <span class="muted" id="count"></span></h2>
       <button id="csv" type="button">Download filtered list (CSV)</button></div>
@@ -394,9 +401,31 @@ function qty(){
 }
 $('q-all').onchange=()=>qty();
 
+// ---------- workstream totals, all floors ----------
+function wsTotals(){
+  const Q=D.scope, card=$('wst-card');
+  if(!Q||!Q.rollup.length){ card.style.display='none'; return; }
+  card.style.display='';
+  const by={};
+  Q.rollup.forEach(r=>{ const a=by[r.ws]||(by[r.ws]={ws:r.ws,total:0,done:0,floors:0}); a.total+=r.total; a.done+=r.done; a.floors++; });
+  const rows=Object.values(by).filter(r=>!F.ws||r.ws===F.ws);
+  rows.forEach(r=>{ r.balance=r.total-r.done; r.pct=r.total?r.done/r.total:null; });
+  const t=$('wst'); t.innerHTML='';
+  const H=['Workstream','Floors','Planned','Completed','Remaining','% completed'];
+  t.append(el('thead',null,el('tr',null,...H.map((h,k)=>el('th',{scope:'col',class:k>=1&&k<=4?'n':null,style:'cursor:default'},h)))));
+  const body=el('tbody');
+  const line=(r,cls)=>el('tr',cls?{class:cls}:null,el('td',null,r.ws),el('td',{class:'n'},r.floors),
+    el('td',{class:'n'},nf(r.total)),el('td',{class:'n'},nf(r.done)),el('td',{class:'n'},nf(r.balance)),el('td',null,qbar(r.pct)));
+  rows.forEach(r=>body.append(line(r)));
+  if(rows.length>1){ const T={ws:'All workstreams',floors:'',total:0,done:0}; rows.forEach(r=>{T.total+=r.total;T.done+=r.done;});
+    T.balance=T.total-T.done; T.pct=T.total?T.done/T.total:null; body.append(line(T,'sum')); }
+  if(!rows.length) body.append(el('tr',null,el('td',{colspan:'6',class:'muted'},'No quantity for this workstream (only Stone, Base work, POP and Water proofing have quantities).')));
+  t.append(body);
+}
+
 // ---------- table ----------
 const COLS=[
-  {k:'floor',h:'Floor'},{k:'ws',h:'Workstream'},{k:'sub',h:'Substream'},
+  {k:'floor',h:'Floor'},{k:'ws',h:'Workstream'},{k:'sub',h:'Activity'},
   {k:'g',h:'Status'},{k:'start',h:'Target start',dt:1},{k:'end',h:'Target end',dt:1},
   {k:'rev1',h:'Revised 1',dt:1},{k:'rev2',h:'Revised 2',dt:1},{k:'actual',h:'Actual end',dt:1},
   {k:'days_late',h:'Days late',num:1},{k:'status',h:'Latest update & remarks'}
@@ -429,7 +458,7 @@ function table(list){
 // ---------- CSV ----------
 $('csv').onclick=()=>{
   const list=items.filter(i=>match(i));
-  const head=['Floor','Workstream','Substream','Status','Target start','Target end','Revised 1','Revised 2','Actual end','Days late','Status / Activity'];
+  const head=['Floor','Workstream','Activity','Status','Target start','Target end','Revised 1','Revised 2','Actual end','Days late','Status / Activity'];
   const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
   const csv=[head.map(q).join(',')].concat(list.map(i=>[i.floor,i.ws,i.sub,(S[i.g]||{label:'Note'}).label,i.start,i.end,i.rev1,i.rev2,i.actual,i.days_late,i.status].map(q).join(','))).join('\r\n');
   const a=el('a',{href:URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'})),download:'B9_items.csv'}); document.body.append(a); a.click(); a.remove();
@@ -446,6 +475,7 @@ function render(){
   gantt(realList);
   table(list);
   qty();
+  wsTotals();
   actions();
   const act=[F.floor,F.ws,F.state&&S[F.state].label,F.q&&`“${F.q}”`].filter(Boolean);
   $('active-note').textContent=`Showing: ${act.join(' · ')}`;

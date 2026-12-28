@@ -84,7 +84,7 @@ Rows naming two floors ("GF to FF") are not counted. Rows not counted are listed
 
 Excel: for Stone, Base work, POP (parts added together) and Water proofing, **UOM = Sqft, Planned Qty = SCOPE total, Consumed Qty = Done**. No extra columns. Other workstreams keep the DPR quantities.
 
-HTML: a **Quantity progress** card with columns **Floor, Workstream, Planned, Completed, Remaining, % completed** (selected floor, or All floors), no notes underneath, and two Action needed rules (High): **Slow progress** (expected finish after the planned date; says how much per day is needed) and **No progress** (balance left, nothing counted in the last 7 days of the DPR, planned date passed).
+HTML: a **Quantity progress** card with columns **Floor, Workstream, Planned, Completed, Remaining, % completed** (selected floor, or All floors), no notes underneath; then a **Workstream total: Planned vs Completed** card (all floors added up per workstream, with an All workstreams total row; follows the Workstream filter); and two Action needed rules (High): **Slow progress** (expected finish after the planned date; says how much per day is needed) and **No progress** (balance left, nothing counted in the last 7 days of the DPR, planned date passed).
 
 ## DPR tab
 
