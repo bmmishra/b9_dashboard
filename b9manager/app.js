@@ -5,7 +5,6 @@ const MODE=C.mode||'TEST', LIVE=MODE==='LIVE';
 const SOURCE=C.source;            // the Amit work-schedule sheet: read only, never written
 const SHEET=C.sheet||C.source;    // the sheet the Update bot and the Activity Log write to
 const ROOT=C.folder;              // Drive folder B9_project
-const PYO='https://cdn.jsdelivr.net/pyodide/v0.29.5/full/';
 const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const safe=u=>/^https:\/\//.test(u||'')?esc(u):'';
@@ -76,14 +75,19 @@ const logRow=async(botName,action,details)=>{if(!C.log)return'';try{await tool('
 
 // ---- The B9 rules: the skill's own build_dashboard.py, run in the browser ----
 let PY=null;
+// Each step has a time limit, so a blocked download shows its reason instead of waiting for ever.
+const limit=(p,ms,what)=>Promise.race([p,new Promise((_,no)=>setTimeout(()=>no(new Error(what)),ms))]);
+const DIAG=[];const diag=async(step,okv,err)=>{DIAG.push({step,ok:okv,err:err||'',at:now()});if(db)try{await db.doc('diag/'+MODE.toLowerCase()).set({steps:DIAG.slice(-20),ua:navigator.userAgent.slice(0,160)})}catch{}};
+const PYBASE=new URL('py/',location.href).href;
 const loadPy=()=>PY||(PY=(async()=>{
-  if(!window.loadPyodide)await new Promise((ok,no)=>{const s=document.createElement('script');s.src=PYO+'pyodide.js';s.onload=ok;s.onerror=()=>no(new Error('The B9 rules could not load (Python runtime). Check the internet connection and try again.'));document.head.append(s)});
-  const py=await loadPyodide({indexURL:PYO});
-  const get=async f=>{const r=await fetch(f);if(!r.ok)throw new Error(`The page file ${f} could not be read.`);return new Uint8Array(await r.arrayBuffer())};
-  for(const w of['et_xmlfile-2.0.0-py3-none-any.whl','openpyxl-3.1.5-py2.py3-none-any.whl'])py.unpackArchive(await get(w),'wheel');
-  py.FS.mkdirTree('/b9');
-  for(const f of['build_dashboard.py','b9bridge.py','dashboard_template.xlsx','dashboard_template.html'])py.FS.writeFile('/b9/'+f,await get(f));
-  py.runPython("import sys\nsys.path.insert(0,'/b9')\nimport b9bridge");
+  const step=async(name,ms,fn)=>{try{const r=await limit(fn(),ms,`${name}: no answer after ${ms/1000} s.`);diag(name,true);return r}catch(e){diag(name,false,e.message);throw new Error('B9 rules could not load. '+(/^[^:]+: /.test(e.message)?e.message:name+': '+e.message))}};
+  await step('WebAssembly check',5e3,async()=>{try{new WebAssembly.Module(new Uint8Array([0,97,115,109,1,0,0,0]))}catch(e){throw new Error('this browser view blocks WebAssembly ('+e.message+')')}});
+  if(!window.loadPyodide)await step('Python runtime script',60e3,()=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=PYBASE+'pyodide.js';s.onload=ok;s.onerror=()=>no(new Error('the page file py/pyodide.js did not load'));document.head.append(s)}));
+  const py=await step('Python runtime start',180e3,()=>loadPyodide({indexURL:PYBASE}));
+  const get=async f=>{const r=await fetch(f);if(!r.ok)throw new Error(`the page file ${f} could not be read (${r.status})`);return new Uint8Array(await r.arrayBuffer())};
+  await step('Excel library',60e3,async()=>{for(const w of['et_xmlfile-2.0.0-py3-none-any.whl','openpyxl-3.1.5-py2.py3-none-any.whl'])py.unpackArchive(await get(w),'wheel')});
+  await step('B9 builder files',60e3,async()=>{py.FS.mkdirTree('/b9');for(const f of['build_dashboard.py','b9bridge.py','dashboard_template.xlsx','dashboard_template.html'])py.FS.writeFile('/b9/'+f,await get(f));
+    py.runPython("import sys\nsys.path.insert(0,'/b9')\nimport b9bridge")});
   return py})().catch(e=>{PY=null;throw e}));
 
 // ---- Read Schedule bot: download the Amit sheet (read only) and apply the B9 rules ----
@@ -92,9 +96,10 @@ const readSchedule=async(force)=>{
   if(DATA&&!force&&Date.now()-DATA_AT<3*60e3)return DATA;
   return bot('read','Reading the Amit sheet (all tabs)…',async()=>{
     const pyP=loadPy();
-    await tool('Google Drive','download_file_content',{fileId:SOURCE,exportMimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    say('Downloading the Amit sheet…');
+    await limit(tool('Google Drive','download_file_content',{fileId:SOURCE,exportMimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),120e3,'Google Drive: the sheet download did not answer after 120 s.');
     const b=blobOf();if(!b)throw new Error('Google Drive: the sheet came back empty, so nothing was read.');
-    say('Loading the B9 rules…');const py=await pyP;
+    say('Loading the B9 rules (first time about 10 to 30 s)…');const py=await pyP;
     py.FS.writeFile('/b9/in.xlsx',unb64(b));
     say('Applying the B9 rules to every tab…');await wait(30);
     const d=JSON.parse(py.runPython(`b9bridge.build(${JSON.stringify(today())},${JSON.stringify('Amit- Work Schedule Dashboard')},${JSON.stringify(sheetUrl(SOURCE))})`));

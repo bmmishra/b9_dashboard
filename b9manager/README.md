@@ -9,7 +9,7 @@ so the Excel and HTML have exactly the same format and rules as `/b9 refresh`.
 
 Files served with the page: `index.html`, `app.js`, `view.html`, `b9bridge.py`, plus copies of
 `b9/scripts/build_dashboard.py`, `b9/assets/dashboard_template.xlsx`, `b9/assets/dashboard_template.html`
-and the pure-Python wheels `openpyxl-3.1.5` and `et_xmlfile-2.0.0` (MIT, from PyPI).
+the Pyodide 0.29.5 runtime files under `py/` (from the npm package; claude.ai pages may not fetch them from a CDN) and the pure-Python wheels `openpyxl-3.1.5` and `et_xmlfile-2.0.0` (MIT, from PyPI).
 
 `window.CFG` in `index.html` sets the mode (TEST or LIVE), the source sheet (read only),
 the sheet the Update bot and Activity Log write to, and the Drive folder.

@@ -8,8 +8,8 @@ for(const vp of [{width:1280,height:900},{width:390,height:844}]){
 const ctx=await b.newContext({viewport:vp});const pg=await ctx.newPage();const errs=[];
 pg.on('pageerror',e=>errs.push(e.message));pg.on('console',m=>{if(m.type()==='error')errs.push('console: '+m.text())});
 await pg.route('**/*',r=>{const u=new URL(r.request().url());
-  if(u.host==='cdn.jsdelivr.net'){const f=P+'/'+u.pathname.split('/').pop();return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),contentType:mime(f)}):r.fulfill({status:404})}
-  if(u.host==='b9.test'){const f=M+(u.pathname==='/'?'/index.html':u.pathname);return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),contentType:mime(f)}):r.fulfill({status:404})}
+  if(u.host==='cdn.jsdelivr.net')return r.abort();
+  if(u.host==='b9.test'){const f=M+(u.pathname==='/'?'/index.html':u.pathname);return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),contentType:mime(f),headers:f.endsWith('.html')?{'content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/pyodide/; connect-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self'"}:{}}):r.fulfill({status:404})}
   return r.fulfill({status:200,body:''})});
 await pg.exposeFunction('__xlsx',()=>XLSX);
 await pg.addInitScript(()=>{const calls=[];window.__calls=calls;const docs={};const subs={};
