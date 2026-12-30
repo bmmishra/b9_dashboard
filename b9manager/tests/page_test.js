@@ -37,7 +37,7 @@ const r1=await pg.evaluate(()=>({card:[...document.querySelectorAll('.card h3')]
 console.log(vp.width,JSON.stringify(r1));
 await pg.screenshot({path:`${S}/b9m_${vp.width}.png`,fullPage:false});
 if(vp.width===1280){
- await pg.click('button[data-chip="Show delays"]');await pg.waitForFunction(()=>/late/.test([...document.querySelectorAll('.card h3')].pop()?.innerText||''));
+ await pg.fill('#q','Show delays');await pg.press('#q','Enter');await pg.waitForFunction(()=>/late/.test([...document.querySelectorAll('.card h3')].pop()?.innerText||''));
  console.log('delays:',await pg.evaluate(()=>[...document.querySelectorAll('.card h3')].pop().innerText));
  await pg.fill('#q','show delays on second floor');await pg.press('#q','Enter');await pg.waitForTimeout(1500);
  console.log('sf:',await pg.evaluate(()=>[...document.querySelectorAll('.card h3')].pop().innerText));
