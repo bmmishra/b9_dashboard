@@ -15,7 +15,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-
 .scroll{overflow-x:auto}
 .band{background:var(--band);color:var(--bink);padding:18px 16px 26px;position:relative;overflow:hidden}
 .band::after{content:"";position:absolute;inset:auto -10% -60px -10%;height:120px;background:radial-gradient(closest-side,rgba(255,255,255,.12),transparent);pointer-events:none}
-.top{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+.top{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
 h1{font-size:clamp(28px,4.2vw,42px);line-height:1.05;margin:0;font-weight:700}
 .tag{font-size:13px;border:1px solid rgba(61,31,6,.5);border-radius:99px;padding:2px 10px}
 .sub{font-size:14px;opacity:.85;flex-basis:100%}
@@ -74,7 +74,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--gl);outline-off
 .composer input{flex:1;font:inherit;font-size:16px;border:0;padding:8px 10px;background:transparent;color:var(--ink)}
 .composer input:focus{outline:none}
 .composer:focus-within{border-color:var(--g)}
-.top a{color:var(--bink);font-size:14px}.hint{font-size:13px;color:var(--mut);text-align:center;margin:6px 0 0}
+#newchat{margin-left:auto;min-height:40px;padding:6px 14px;background:#fff;border-color:rgba(61,31,6,.35);color:var(--bink)}#newchat:hover{background:var(--g3)}.top a{color:var(--bink);font-size:14px}.hint{font-size:13px;color:var(--mut);text-align:center;margin:6px 0 0}
 @media(max-width:640px){.ring{width:42px;height:42px}.orb .ring{width:56px;height:56px;margin-top:-7px}.flow .rail{top:20px}.beam{top:15px}.node b{font-size:13px}.node small{display:none}.orb .ring i{width:20px;height:20px}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -107,6 +107,7 @@ main{max-width:none;margin:0;padding:0 0 140px}
   <div class="top">
     <h1>B9 Manager</h1>
     <span class="tag" id="mode">TEST</span>
+    <button type="button" id="newchat">New chat</button>
         <span class="sub" id="sub"></span>
   </div>
   <div class="flow" id="flow" aria-label="Bot flow"><div class="rail"></div><div class="beam" id="beam"></div></div>

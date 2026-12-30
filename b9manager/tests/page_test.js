@@ -12,7 +12,7 @@ await pg.route('**/*',r=>{const u=new URL(r.request().url());
   if(u.host==='b9.test'){const f=M+(u.pathname==='/'?'/index.html':u.pathname);return fs.existsSync(f)?r.fulfill({body:fs.readFileSync(f),contentType:mime(f),headers:f.endsWith('.html')?{'content-security-policy':"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/pyodide/; connect-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; frame-src 'self'"}:{}}):r.fulfill({status:404})}
   return r.fulfill({status:200,body:''})});
 await pg.exposeFunction('__xlsx',()=>XLSX);
-await pg.addInitScript(()=>{const calls=[];window.__calls=calls;const docs={};const subs={};
+await pg.addInitScript(()=>{const calls=[];window.__calls=calls;const docs={'data/users/u1/test':{msgs:[{r:'hm',h:'<h3>Hello. I\'m your B9 Manager.</h3>Ask me about the B9 site in plain words. I read the Amit work schedule'+'<div class="meta"><span>Bot called: <b>B9 Manager</b></span><span>Saved to: nothing yet</span></div>',chips:['Progress','Show delays']},{r:'me',t:'Show delays'},{r:'hm',h:'<h3>48 tasks are late.</h3><div class="meta"><span>Bot called: <b>x</b></span><span>Saved to: <a href="https://x">Amit sheet</a></span></div>',chips:['Alerts','Update a task']}]}};const subs={};
  const cell={'CIVIL ':{}};
  const mcp={callTool:async(s,n,i)=>{calls.push([s,n,JSON.stringify(i).slice(0,200)]);
   if(n==='download_file_content')return{content:[{type:'resource',resource:{blob:await window.__xlsx()}}]};
@@ -29,7 +29,7 @@ await pg.addInitScript(()=>{const calls=[];window.__calls=calls;const docs={};co
    return{answer:'Third floor has 20 late tasks.',table:null}}};
  const doc=p=>({get:async()=>({exists:!!docs[p],data:()=>docs[p],metadata:{fromCache:false}}),set:async v=>{docs[p]=JSON.parse(JSON.stringify(v));(subs[p]||[]).forEach(f=>f({exists:true,data:()=>docs[p]}))},onSnapshot:(f)=>{(subs[p]=subs[p]||[]).push(f);return()=>{}}});
  window.claude={use:async n=>({mcp,sample,db:{doc},user:{id:async()=>'u1',me:async()=>({name:'Tester'})}})[n]||null};});
-await pg.goto('https://b9.test/');await pg.waitForTimeout(800);
+await pg.goto('https://b9.test/');await pg.waitForTimeout(800);console.log('restored:',JSON.stringify(await pg.evaluate(()=>({t:document.getElementById('log').innerText.slice(0,260),meta:document.querySelectorAll('.meta').length,chips:document.querySelectorAll('[data-chip]').length}))));await pg.click('#newchat');await pg.waitForTimeout(300);console.log('newchat:',await pg.evaluate(()=>document.getElementById('log').innerText));
 await pg.click('#refresh');
 await pg.waitForFunction(()=>/Dashboard refreshed|did not work/.test(document.getElementById('log').innerText),null,{timeout:120000});
 await pg.waitForTimeout(1500);

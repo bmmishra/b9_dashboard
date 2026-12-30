@@ -279,12 +279,15 @@ const showFull=async()=>{const d=db&&await db.doc('dash/'+MODE.toLowerCase()).ge
   if(!x?.html){document.body.innerHTML='<p style="padding:24px;font:16px system-ui">No dashboard has been built yet. Open the B9 Manager and press Refresh.</p>';return}
   document.open();document.write(x.html);document.close()};
 
+const clean=ms=>{ms=ms.map(m=>m.r==='me'?m:{...m,h:String(m.h||'').replace(/<div class="meta">[\s\S]*?<\/span><\/div>/g,'').replace(/<details>[\s\S]*?<\/details>/g,'').replace(/<p class="hint"[\s\S]*?<\/p>/g,''),chips:(m.chips||[]).filter(c=>/^(Yes, update|No|\d+\. .*)$/.test(c))});if(ms[0]?.r==='hm'&&/I'm your B9 Manager/.test(ms[0].h))ms[0]=HELLO;else ms.unshift(HELLO);return ms};
+const newChat=()=>{if(busy)return;S={msgs:[HELLO]};pending=null;pickFrom=null;SHOWN=0;resetNodes();render();save();$('q').focus()};
+$('newchat').addEventListener('click',newChat);
 const start=async()=>{S.msgs=[HELLO];render();
   const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
   const [m,s,d,u]=await Promise.all([use('mcp'),use('sample'),use('db'),use('user')]);mcp=m;ask=s;db=d;
   if(location.hash==='#dashboard')return showFull();
   try{who=(await u?.me())?.name||who}catch{}
-  if(d&&u)try{const id=await u.id();if(id){const ref=d.doc(`data/users/${id}/${MODE.toLowerCase()}`),x=await ref.get();if(x.exists&&x.data()?.msgs?.length){S={msgs:JSON.parse(JSON.stringify(x.data().msgs))};render()}if(x.exists||!x.metadata?.fromCache)store=ref}}catch(e){console.warn(e)}
+  if(d&&u)try{const id=await u.id();if(id){const ref=d.doc(`data/users/${id}/${MODE.toLowerCase()}`),x=await ref.get();if(x.exists&&x.data()?.msgs?.length){S={msgs:clean(JSON.parse(JSON.stringify(x.data().msgs)))};render()}if(x.exists||!x.metadata?.fromCache)store=ref}}catch(e){console.warn(e)}
   if(d)try{d.doc('dash/'+MODE.toLowerCase()).onSnapshot(x=>{if(x.exists){BUILT=x.data();panel(BUILT)}},e=>console.warn(e))}catch(e){console.warn(e)}
   if(!(m&&s))$('sub').textContent='This page cannot reach your connectors here. Open it on claude.ai, signed in.';
   if(m)loadPy().catch(()=>{})};
