@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>B9 Manager TEST</title>
+<meta name="claude:search" content="A site-progress desk where one B9 Manager chat runs five helper bots: read schedule, progress, dashboard, alert and update. A green band at the top shows a live flow line from the manager to each bot, marked idle, working or done, and every reply says which bot worked and where the result was saved. It reads a work-schedule Google Sheet, rebuilds a fixed-format Excel dashboard and changes tasks only after a yes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#0b7a43;--g2:#095f35;--g3:#e8f5ee;--gl:#7fd3a5;--ink:#14231b;--mut:#5d6b63;--line:#dbe6df;--bg:#fff;--late:#b3261e;--lateb:#fdecea;--warn:#8a5a00}
+body{color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.scroll{overflow-x:auto}
+.band{background:var(--g);color:#fff;padding:18px 16px 26px;position:relative;overflow:hidden}
+.band::after{content:"";position:absolute;inset:auto -10% -60px -10%;height:120px;background:radial-gradient(closest-side,rgba(255,255,255,.12),transparent);pointer-events:none}
+.top{max-width:1100px;margin:0 auto;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline}
+h1{font-size:clamp(28px,4.2vw,42px);line-height:1.05;margin:0;font-weight:700}
+.tag{font-size:13px;border:1px solid rgba(255,255,255,.7);border-radius:99px;padding:2px 10px}
+.sub{font-size:14px;opacity:.85;flex-basis:100%}
+.flow{max-width:1100px;margin:22px auto 0;position:relative;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-items:start}
+.flow .rail{position:absolute;left:8%;right:8%;top:27px;height:2px;background:rgba(255,255,255,.35)}
+.beam{position:absolute;z-index:2;top:22px;width:12px;height:12px;margin-left:-6px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px rgba(255,255,255,.25),0 0 18px #fff;opacity:0;transition:left .7s cubic-bezier(.5,0,.2,1),opacity .3s}
+.beam.on{opacity:1}
+.node{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;position:relative;z-index:1}
+.ring{width:56px;height:56px;border-radius:50%;border:2px solid rgba(255,255,255,.75);background:var(--g);display:grid;place-items:center;position:relative;transition:background .3s,border-color .3s}
+.ring svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0;transform:scale(.6);transition:.3s}
+.node.done .ring{background:#fff;border-color:#fff}.node.done .ring svg{opacity:1;transform:none;stroke:var(--g)}
+.node.working .ring{border-color:#fff;background:var(--g2)}
+.node.working .ring::before,.node.working .ring::after{content:"";position:absolute;inset:-2px;border-radius:50%;border:2px solid #fff;animation:rip 1.4s ease-out infinite}
+.node.working .ring::after{animation-delay:.7s}
+@keyframes rip{from{transform:scale(1);opacity:.8}to{transform:scale(1.7);opacity:0}}
+.node b{font-size:14px;font-weight:600;line-height:1.2}
+.node small{font-size:13px;opacity:.85}
+.orb .ring{width:74px;height:74px;margin-top:-9px;background:#fff;border:0;box-shadow:0 0 0 6px rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.18)}
+.orb .ring i{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#bff0d3,var(--g) 70%);display:block}
+.orb.working .ring{background:#fff}.orb.working .ring i{animation:pulse 1s ease-in-out infinite}
+@keyframes pulse{50%{transform:scale(1.25)}}
+main{max-width:860px;margin:0 auto;padding:18px 16px 140px}
+#log{display:flex;flex-direction:column;gap:14px}
+.msg{max-width:94%;animation:rise .45s cubic-bezier(.2,.8,.2,1) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+.me{align-self:flex-end;background:var(--g);color:#fff;padding:10px 14px;border-radius:16px 16px 4px 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:4px 16px 16px 16px;padding:14px 16px;box-shadow:0 6px 20px rgba(11,122,67,.07)}
+.card h3{margin:0 0 6px;font-size:17px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mut);margin-top:10px;padding-top:8px;border-top:1px dashed var(--line)}
+.meta b{color:var(--g);font-weight:600}
+.meta a{color:var(--g2)}
+.work{display:flex;gap:10px;align-items:center;color:var(--mut);font-size:15px}
+.dots{display:flex;gap:4px}.dots i{width:7px;height:7px;border-radius:50%;background:var(--g);animation:bob 1s infinite}.dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}
+@keyframes bob{50%{transform:translateY(-4px);opacity:.4}}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:8px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mut);font-weight:500;font-size:13px}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.late{color:var(--late);font-weight:600}
+.miss{color:var(--warn);font-weight:600}
+.pb{display:flex;align-items:center;gap:8px;min-width:120px}.pb span{flex:1;height:8px;border-radius:4px;background:var(--g3);overflow:hidden}.pb span i{display:block;height:100%;background:var(--g);border-radius:4px;transform-origin:left;animation:grow .8s ease-out both}
+@keyframes grow{from{transform:scaleX(0)}}
+.pb b{font-size:13px;min-width:34px;text-align:right}
+.diff{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:14px;margin-top:8px;background:var(--g3);border-radius:10px;padding:10px 12px}
+.diff span:nth-child(odd){color:var(--mut)}
+.ask{margin-top:10px;font-weight:600}
+.err{border-color:#f3c5c1;background:var(--lateb)}
+.err h3{color:var(--late)}
+.next{display:flex;flex-wrap:wrap;gap:8px;margin-top:2px}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:12px;border:1px solid var(--g);background:#fff;color:var(--g2);cursor:pointer;transition:background .2s,transform .1s}
+button:hover{background:var(--g3)}button:active{transform:scale(.97)}
+button.pri{background:var(--g);color:#fff}button.pri:hover{background:var(--g2)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gl);outline-offset:2px}
+.composer{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(828px,calc(100% - 24px));display:flex;gap:8px;background:#fff;border:1px solid var(--line);border-radius:18px;padding:8px;box-shadow:0 12px 34px rgba(20,35,27,.14)}
+.composer input{flex:1;font:inherit;font-size:16px;border:0;padding:8px 10px;background:transparent;color:var(--ink)}
+.composer input:focus{outline:none}
+.composer:focus-within{border-color:var(--g)}
+.top a{color:#fff;font-size:14px}.hint{font-size:13px;color:var(--mut);text-align:center;margin:6px 0 0}
+@media(max-width:640px){.ring{width:42px;height:42px}.orb .ring{width:56px;height:56px;margin-top:-7px}.flow .rail{top:20px}.beam{top:15px}.node b{font-size:13px}.node small{display:none}.orb .ring i{width:20px;height:20px}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:2px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;color:var(--mut);font-size:13px}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.card p{margin:6px 0}.card ul{margin:6px 0;padding-left:20px}.ok{color:var(--g);font-weight:600}pre.sum{white-space:pre-wrap;font:13px/1.5 Geist,system-ui,sans-serif;background:var(--g3);border-radius:10px;padding:10px 12px;max-height:260px;overflow:auto}details summary{cursor:pointer;color:var(--g2);font-size:14px;margin-top:8px}
+.wrap{max-width:1360px;margin:0 auto;display:grid;grid-template-columns:340px minmax(0,1fr);gap:20px;padding:18px 16px 0;align-items:start}
+aside{position:sticky;top:12px;display:grid;gap:14px}
+aside h2{font-size:15px;margin:0;color:var(--mut);font-weight:600}
+.pv{display:block;text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:14px;background:#fff;overflow:hidden;box-shadow:0 6px 20px rgba(11,122,67,.07);transition:transform .2s,box-shadow .2s}
+.pv:hover{transform:translateY(-2px);box-shadow:0 12px 28px rgba(11,122,67,.16)}.pv:focus-visible{outline:3px solid var(--gl);outline-offset:2px}
+.pv .shot{height:190px;overflow:hidden;position:relative;background:#f6faf7;border-bottom:1px solid var(--line)}
+.pv .shot iframe{position:absolute;left:0;top:0;width:1280px;height:900px;border:0;transform-origin:0 0;pointer-events:none}
+.pv .shot .empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:16px;color:var(--mut);font-size:14px}
+.pv .cap{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 12px;font-size:14px}
+.pv .cap b{font-weight:600}.pv .cap small{color:var(--mut);font-size:13px}
+.pv .cap i{font-style:normal;color:var(--g);font-size:13px;font-weight:600;white-space:nowrap}
+.xl{border-collapse:collapse;font:9px/1.25 Arial,sans-serif;width:auto;margin:0;table-layout:fixed}
+.xl td,.xl th{border:1px solid #d9d9d9;padding:1px 3px;height:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px;font-size:9px;color:#222}
+.xl th{background:#eef2ef;color:#666;font-weight:400;text-align:center}
+#refresh{width:100%}.when{font-size:13px;color:var(--mut);text-align:center;margin:-6px 0 0}
+main{max-width:none;margin:0;padding:0 0 140px}
+.composer{left:auto;right:max(16px,calc((100vw - 1360px)/2 + 16px));transform:none;width:min(828px,calc(100vw - 32px - 360px))}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}aside{position:static;grid-template-columns:1fr 1fr}aside h2,#refresh,.when{grid-column:1/-1}.composer{left:12px;right:12px;width:auto}}
+@media(max-width:520px){aside{grid-template-columns:minmax(0,1fr)}.pv .shot{height:150px}}
+#full{position:fixed;inset:0;border:0;width:100%;height:100%;background:#fff}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<div class="band">
+  <div class="top">
+    <h1>B9 Manager</h1>
+    <span class="tag" id="mode">TEST</span>
+    <a id="sheet" target="_blank" rel="noopener">Work schedule sheet</a>
+    <span class="sub" id="sub">Connecting…</span>
+  </div>
+  <div class="flow" id="flow" aria-label="Bot flow"><div class="rail"></div><div class="beam" id="beam"></div></div>
+</div>
+<div class="wrap">
+<aside aria-label="Latest dashboard files">
+  <h2>Latest dashboard</h2>
+  <a class="pv" id="pv-xl" target="_blank" rel="noopener"><div class="shot" id="shot-xl"><div class="empty">Press Refresh to build the Excel dashboard.</div></div><div class="cap"><span><b>B9 Dashboard · Excel</b><br><small id="cap-xl">not built yet</small></span><i>Open ↗</i></div></a>
+  <a class="pv" id="pv-ht" target="_blank" rel="noopener"><div class="shot" id="shot-ht"><div class="empty">Press Refresh to build the HTML dashboard.</div></div><div class="cap"><span><b>B9 Dashboard · HTML</b><br><small id="cap-ht">not built yet</small></span><i>Open ↗</i></div></a>
+  <button class="pri" id="refresh" type="button">Refresh from Amit sheet</button>
+  <p class="when" id="when">Reads the sheet only. Saves both files to Drive.</p>
+</aside>
+<main>
+  <div id="log" aria-live="polite"></div>
+</main>
+</div>
+<form class="composer" id="form">
+  <input id="q" autocomplete="off" placeholder="Ask the B9 Manager, e.g. show delays on second floor" aria-label="Message">
+  <button class="pri" type="submit" id="send">Send</button>
+</form>
+<script>window.CFG={mode:'TEST',url:'https://claude.ai/artifact/HhoC31dh4YeyP1TbNFtFo1',source:'1JnZ4Reeca5z8DEX7WFbdYxKoMikOq_i-RKHQwsdlOEU',sheet:'1bwFf1dIRDRtpuIOYm2sUNom01AVzk94TWJWTemdyl9g',folder:'1DUM8NpnUCVBo0I55lisNrsJJejJg4hMU',saveFolder:'TEST Dashboards',log:true,canUpdate:true}</script>
+<script src="app.js"></script>
+</body>
+</html>

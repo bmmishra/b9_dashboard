@@ -1,0 +1,6 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>B9 Dashboard view</title>
+<meta name="claude:search" content="Viewer frame that shows the latest B9 HTML dashboard inside the B9 Manager page.">
+</head><body style="margin:0;font:16px system-ui;color:#5d6b63;display:grid;place-items:center;height:100vh">Waiting for the dashboard…
+<script>{addEventListener('message',e=>{if(e.source!==parent||typeof e.data?.b9html!=='string')return;document.open();document.write(e.data.b9html);document.close()});parent.postMessage({b9view:'ready'},'*')}</script>
+</body></html>
