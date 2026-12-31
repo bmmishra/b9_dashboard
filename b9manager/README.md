@@ -16,3 +16,8 @@ the sheet the Update bot and Activity Log write to, and the Drive folder.
 
 Test: `S=<dir with b9m/ and pyo/package (npm pyodide@0.29.5)> node tests/page_test.js`
 (uses fake connectors; needs a private sheet export in tests/private/).
+
+## Pages
+- TEST: https://claude.ai/artifact/HhoC31dh4YeyP1TbNFtFo1 (`index.html`; Update bot and Activity Log write to the TEST copy of the sheet)
+- LIVE: https://claude.ai/artifact/KPs2j2gdkGqj43WQqeCLQp (`live.html` served as index.html; reads the Amit sheet only,
+  saves dashboards to B9_project › Dashboards; Update bot off, no Activity Log, no Google Sheets access declared)

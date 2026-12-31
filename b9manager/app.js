@@ -184,7 +184,7 @@ const colFor=(hdr,want)=>{const w=norm(want),L=hdr.map(norm);let i=-1;
   if(i<0)i=L.findIndex(h=>h&&h===w);if(i<0&&w)i=L.findIndex(h=>h&&h.includes(w));return i};
 const dateText=s=>/^\d{4}-\d\d-\d\d$/.test(s||'')?`${s.slice(8,10)}-${MON[+s.slice(5,7)-1]}-${s.slice(0,4)}`:s;
 B.update=async(f,u={})=>{
-  if(!C.canUpdate)return hm('<h3>The Update bot is off on this page.</h3>Ask the owner to switch it on. Nothing was written.'+meta('Update','nothing written'),NEXT);
+  if(!C.canUpdate)return hm('<h3>Updating tasks is off on this page.</h3>Please make the change in the work schedule sheet. Nothing was written.'+meta('Update','nothing written'),NEXT);
   const d=await readSchedule();
   let c=d.items;if(u.tab)c=c.filter(i=>norm(i.tab)===norm(u.tab));if(u.row)c=c.filter(i=>+i.row===+u.row);
   if(f.floor)c=c.filter(i=>i.floor===f.floor);if(f.ws)c=c.filter(i=>i.ws===f.ws);
