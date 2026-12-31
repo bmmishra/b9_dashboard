@@ -24,7 +24,7 @@ await ctx.addInitScript(()=>{const calls=[];window.__calls=calls;const docs=wind
   if(n==='update_values'){window.__written=String(i.values[0][0]).replace(/^'/,'');return{payload:{status:'success'}}}
   if(n==='append_values')return{payload:{status:'success'}};return{}}};
  const sample={json:async p=>{if(/You route/.test(p)){const m=p.match(/Latest message: (.*)/)[1];
-   if(/mark/i.test(m))return{intent:'update',floor:'',ws:'',update:{tab:'CIVIL',row:4,find:'',column:'Status',value:'Completed'}};
+   if(/manpower on 30/i.test(m))return{intent:'manpower',floor:'',ws:'',date:'2026-12-30',date_to:''};if(/manpower this week/i.test(m))return{intent:'manpower',floor:'',ws:'',date:'2026-12-24',date_to:'2026-12-30'};if(/second floor manpower/i.test(m))return{intent:'manpower',floor:'Second floor',ws:'',date:'2026-12-30',date_to:''};if(/manpower on 5 jan/i.test(m))return{intent:'manpower',floor:'',ws:'',date:'2027-01-05',date_to:''};if(/mark/i.test(m))return{intent:'update',floor:'',ws:'',update:{tab:'CIVIL',row:4,find:'',column:'Status',value:'Completed'}};
    if(/second floor/i.test(m))return{intent:'delays',floor:'Second floor',ws:''};return{intent:'question'}}
    return{answer:'Third floor has 20 late tasks.',table:null}}};
  const doc=p=>(window.__seed&&!window.__seeded&&(Object.assign(docs,window.__seed),window.__seeded=1),{get:async()=>({exists:!!docs[p],data:()=>docs[p],metadata:{fromCache:false}}),set:async v=>{docs[p]=JSON.parse(JSON.stringify(v));(subs[p]||[]).forEach(f=>f({exists:true,data:()=>docs[p]}))},onSnapshot:(f)=>{(subs[p]=subs[p]||[]).push(f);setTimeout(()=>f({exists:!!docs[p],data:()=>docs[p],metadata:{fromCache:false}}),50);return()=>{}}});
@@ -52,6 +52,7 @@ if(vp.width===1280){
  console.log('delays:',await pg.evaluate(()=>[...document.querySelectorAll('.card h3')].pop().innerText));
  await pg.fill('#q','show delays on second floor');await pg.press('#q','Enter');await pg.waitForTimeout(1500);
  console.log('sf:',await pg.evaluate(()=>[...document.querySelectorAll('.card h3')].pop().innerText));
+ for(const q of ['give me manpower on 30 december 2026','manpower this week','second floor manpower','manpower on 5 jan']){await pg.fill('#q',q);await pg.press('#q','Enter');await pg.waitForTimeout(2500);console.log('MP',q,'=>',(await pg.evaluate(()=>[...document.querySelectorAll('.card')].pop().innerText)).replace(/\n/g,' | ').slice(0,420))}
  await pg.fill('#q','mark civil row 4 completed');await pg.press('#q','Enter');await pg.waitForFunction(()=>/Update|not|did/.test([...document.querySelectorAll('.card h3')].pop()?.innerText||''));
  console.log('upd:',await pg.evaluate(()=>[...document.querySelectorAll('.card')].pop().innerText.slice(0,300)));
  await pg.click('button[data-chip="Yes, update"]');await pg.waitForFunction(()=>/Done|read-back|did not/.test([...document.querySelectorAll('.card h3')].pop()?.innerText||''));

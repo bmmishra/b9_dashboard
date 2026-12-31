@@ -40,6 +40,37 @@ def _owners(src):
     return out
 
 
+def _dpr_rows(src):
+    """DPR entries as compact rows: [date, floor, area, workstream, activity, manpower, planned, completed, unit,
+    blocker, action, owner, is_daily_total]. Dates as YYYY-MM-DD; text otherwise as written."""
+    tab = next((t for t, kind, _ in src.get("_tabs_read", []) if kind == "DPR"), None)
+    if not tab:
+        return []
+    rows = src["tabs"][tab]
+    hi = next((i for i, r in enumerate(rows[:15]) if any("workstream" in b.clean(c).lower() for c in r)
+               and any("manpower" in b.clean(c).lower() for c in r)), None)
+    if hi is None:
+        return []
+    low = [b.clean(c).lower() for c in rows[hi]]
+    def col(*keys):
+        return next((i for i, h in enumerate(low) if any(k in h for k in keys)), None)
+    cols = [col("date"), col("floor"), next((i for i, h in enumerate(low) if h == "area"), None), col("workstream"),
+            col("activity", "work done"), col("manpower"), col("planned"), col("completed", "consumed"), col("unit", "uom"),
+            col("constraint", "blocker"), col("action required"), col("owner")]
+    out, last = [], None
+    for r in rows[hi + 1:]:
+        v = [b.clean(r[c]) if c is not None and c < len(r) else "" for c in cols]
+        if not any(v):
+            continue
+        ds = b.find_dates(v[0], 2026) if v[0] else []
+        if ds:
+            last = ds[0].isoformat()
+        v[0] = ds[0].isoformat() if ds else (last or "")
+        total = "daily total" in " ".join(v[1:5]).lower()
+        out.append(v + [total])
+    return out
+
+
 def build(today_iso, title, url, local_now=""):
     for f in (OUT, HTML):
         if os.path.exists(f):
@@ -77,7 +108,7 @@ def build(today_iso, title, url, local_now=""):
     ds = di.get("dates") or []
     return json.dumps(dict(
         ok=not errs, errs=errs, summary=summary, today=today_iso,
-        items=its, actions=acts, qty=qty,
+        items=its, actions=acts, qty=qty, dprRows=_dpr_rows(src),
         dpr=dict(entries=di.get("entries", 0), first=_d(min(ds)) if ds else None, last=_d(max(ds)) if ds else None),
         tabs=[dict(tab=t, kind=k, n=n) for t, k, n in tabs_read],
         problems=[dict(tab=t, row=r, text=x) for t, r, x in problems][:60],
