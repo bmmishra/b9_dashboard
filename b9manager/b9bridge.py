@@ -40,7 +40,7 @@ def _owners(src):
     return out
 
 
-def build(today_iso, title, url):
+def build(today_iso, title, url, local_now=""):
     for f in (OUT, HTML):
         if os.path.exists(f):
             os.remove(f)
@@ -48,6 +48,12 @@ def build(today_iso, title, url):
     src["title"], src["url"] = title, url
     today = dt.date.fromisoformat(today_iso)
     items, rows, problems, changes, tabs_read, errs = b.run(src, OUT, today, html_path=HTML)
+    if local_now:  # the browser's Python runs on UTC: show India time in the HTML's "refreshed" line
+        with open(HTML, encoding="utf-8") as fh:
+            page = fh.read()
+        page = page.replace('"refreshed": "%s"' % dt.datetime.now().strftime("%d-%b-%Y %H:%M"), '"refreshed": "%s"' % local_now, 1)
+        with open(HTML, "w", encoding="utf-8") as fh:
+            fh.write(page)
     summary = b.summary_text(src, items, problems, changes, tabs_read, OUT, errs, HTML)
     owners = _owners(src)
 

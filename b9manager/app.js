@@ -102,7 +102,7 @@ const readSchedule=async(force)=>{
     say('Loading the B9 rules (first time about 10 to 30 s)…');const py=await pyP;
     py.FS.writeFile('/b9/in.xlsx',unb64(b));
     say('Applying the B9 rules to every tab…');await wait(30);
-    const d=JSON.parse(py.runPython(`b9bridge.build(${JSON.stringify(today())},${JSON.stringify('Amit- Work Schedule Dashboard')},${JSON.stringify(sheetUrl(SOURCE))})`));
+    const d=JSON.parse(py.runPython(`b9bridge.build(${JSON.stringify(today())},${JSON.stringify('Amit- Work Schedule Dashboard')},${JSON.stringify(sheetUrl(SOURCE))},${JSON.stringify((p=>`${p.day}-${MON[+p.month-1]}-${p.year} ${p.hour}:${p.minute}`)(ist()))})`));
     d.preview=JSON.parse(py.runPython('b9bridge.preview()'));
     d.xlsx=py.FS.readFile('/b9/out.xlsx');d.html=py.FS.readFile('/b9/out.html',{encoding:'utf8'});
     DATA=d;DATA_AT=Date.now();return d})};
@@ -252,9 +252,9 @@ const run=async text=>{text=text.trim();if(!text||busy)return;busy=true;$('q').v
   endWork();resetNodes();busy=false;push(m);save()};
 
 // ---- Left panel: live previews of the two files; a click opens each in a new tab ----
-let viewReady=false,viewHtml=null;const frame=()=>$('shot-ht').querySelector('iframe');
+let viewReady=false,viewHtml=null;const frame=()=>$('shot-ht')?.querySelector('iframe');
 addEventListener('message',e=>{if(e.data?.b9view==='ready'&&e.source===frame()?.contentWindow){viewReady=true;if(viewHtml)e.source.postMessage({b9html:viewHtml},'*')}});
-const fit=()=>{const f=frame();if(f)f.style.transform=`scale(${$('shot-ht').clientWidth/1280})`};new ResizeObserver(fit).observe($('shot-ht'));
+const fit=()=>{const f=$('shot-ht')&&frame();if(f)f.style.transform=`scale(${$('shot-ht').clientWidth/1280})`};new ResizeObserver(fit).observe($('shot-ht'));
 const panel=x=>{if(!x)return;
   let pv=null;try{pv=JSON.parse(x.preview)}catch{}
   if(pv?.rows){const w=pv.widths.map(v=>Math.max(28,Math.min(110,v*6)));
@@ -275,17 +275,21 @@ $('mode').textContent=LIVE?'LIVE':'TEST';
 const HELLO=hm(`<h3>Hello. I'm your B9 Manager.</h3>Ask me about work progress or quantities used. For the Excel dashboard and the interactive dashboard, press <b>Refresh</b>.`);
 
 // ---- #dashboard: the latest HTML dashboard full page (opened from the left panel in a new tab) ----
-const showFull=async()=>{const d=db&&await db.doc('dash/'+MODE.toLowerCase()).get().catch(()=>null);const x=d?.exists?d.data():null;
-  if(!x?.html){document.body.innerHTML='<p style="padding:24px;font:16px system-ui">No dashboard has been built yet. Open the B9 Manager and press Refresh.</p>';return}
-  document.open();document.write(x.html);document.close()};
+const showFull=async d=>{
+  const msg=(t,u)=>{document.body.innerHTML=`<p style="padding:24px;font:16px system-ui;color:#3d1f06">${esc(t)}${safe(u)?` <a href="${safe(u)}" target="_blank" rel="noopener">Open the saved file in Drive</a>`:''}</p>`};
+  if(!d)return msg('This page cannot read the saved dashboard here. Open it on claude.ai, signed in.');
+  let x=null;
+  try{x=await limit(new Promise((ok,no)=>{let un=null;un=d.doc('dash/'+MODE.toLowerCase()).onSnapshot(s=>{if(s.exists||!s.metadata?.fromCache){un?.();ok(s.exists?s.data():null)}},no)}),20e3,'timeout')}catch(e){x=null}
+  if(!x?.html)return msg('No dashboard has been built yet, or it could not be read. Open the B9 Manager and press Refresh.',x?.htUrl);
+  document.title='B9 Dashboard';
+  document.body.innerHTML='<iframe id="full" src="view.html" title="B9 Dashboard"></iframe>';
+  addEventListener('message',e=>{if(e.data?.b9view==='ready'&&e.source===$('full')?.contentWindow)e.source.postMessage({b9html:x.html},'*')})};
 
-const clean=ms=>{ms=ms.map(m=>m.r==='me'?m:{...m,h:String(m.h||'').replace(/<div class="meta">[\s\S]*?<\/span><\/div>/g,'').replace(/<details>[\s\S]*?<\/details>/g,'').replace(/<p class="hint"[\s\S]*?<\/p>/g,''),chips:(m.chips||[]).filter(c=>/^(Yes, update|No|\d+\. .*)$/.test(c))});if(ms[0]?.r==='hm'&&/I'm your B9 Manager/.test(ms[0].h))ms[0]=HELLO;else ms.unshift(HELLO);return ms};
-const newChat=()=>{if(busy)return;S={msgs:[HELLO]};pending=null;pickFrom=null;SHOWN=0;resetNodes();render();save();$('q').focus()};
-$('newchat').addEventListener('click',newChat);
-const start=async()=>{S.msgs=[HELLO];render();
+const start=async()=>{
   const use=n=>window.claude?.use?window.claude.use(n).catch(()=>null):Promise.resolve(null);
+  if(location.hash==='#dashboard')return showFull(await use('db'));
+  S.msgs=[HELLO];render();
   const [m,s,d,u]=await Promise.all([use('mcp'),use('sample'),use('db'),use('user')]);mcp=m;ask=s;db=d;
-  if(location.hash==='#dashboard')return showFull();
   try{who=(await u?.me())?.name||who}catch{}
   if(d&&u)try{const id=await u.id();if(id){const ref=d.doc(`data/users/${id}/${MODE.toLowerCase()}`),x=await ref.get();if(x.exists&&x.data()?.msgs?.length){S={msgs:clean(JSON.parse(JSON.stringify(x.data().msgs)))};render()}if(x.exists||!x.metadata?.fromCache)store=ref}}catch(e){console.warn(e)}
   if(d)try{d.doc('dash/'+MODE.toLowerCase()).onSnapshot(x=>{if(x.exists){BUILT=x.data();panel(BUILT)}},e=>console.warn(e))}catch(e){console.warn(e)}
